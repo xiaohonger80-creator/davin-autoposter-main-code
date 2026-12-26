@@ -112,6 +112,7 @@
         desc: card.querySelector(".nfp-desc").value,
         tags: card.querySelector(".nfp-tags").value,
         capFile: card.querySelector(".nfp-desc").dataset.captionFilename || "",
+        capPath: card.querySelector(".nfp-desc").dataset.captionPath || "",
       };
     }
     clear(wrap);
@@ -141,8 +142,12 @@
       card.append(head);
 
       const grid = el("div", { class: "form-grid" });
-      const vLbl = el("label", { class: "full" }, t("new.fb_custom_video"));
+      const vLbl = el("label", { class: "full" });
+      const vHead = el("div", { class: "field-head" });
       const vIn = el("input", { type: "text", class: "nfp-video", placeholder: "E:\\videos\\custom.mp4" });
+      const vBrowse = el("button", { type: "button", class: "txt-btn" }, t("new.browse_short"));
+      vHead.append(el("span", null, t("new.fb_custom_video")), vBrowse);
+      vLbl.append(vHead, vIn);
       vIn.value = saved.video_path || "";
       vLbl.append(vIn);
 
@@ -161,10 +166,15 @@
       const dIn = el("textarea", { rows: "2", class: "nfp-desc" });
       dIn.value = saved.desc || "";
       if (saved.capFile) dIn.dataset.captionFilename = saved.capFile;
+      if (saved.capPath) dIn.dataset.captionPath = saved.capPath;
       const txtBtn = el("button", { type: "button", class: "txt-btn" }, t("new.load_txt"));
       txtBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         pickTxtIntoTextarea(dIn);
+      });
+      vBrowse.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        pickVideoIntoInput(vIn, { titleInput: tIn, descInput: dIn, tagsInput: gIn });
       });
       dHead.append(el("span", null, t("new.fb_custom_caption")), txtBtn);
       dLbl.append(dHead, dIn);
@@ -180,7 +190,83 @@
     return Number(n || 0).toLocaleString();
   }
 
-  function pickTxtIntoTextarea(textarea) {
+  async function pickVideoIntoInput(inputEl, opts = {}) {
+    try {
+      const res = await api("/api/studio/pick-file", {
+        method: "POST",
+        body: JSON.stringify({ kind: "video", initial_dir: inputEl.value.trim() }),
+      });
+      if (res.cancelled || !res.path) return;
+      inputEl.value = res.path;
+      inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+      if (opts.clearFileInput) opts.clearFileInput.value = "";
+      const stem = (res.filename || "").replace(/\.[^.]+$/, "");
+      if (opts.titleInput && !opts.titleInput.value.trim() && stem) {
+        opts.titleInput.value = stem;
+        opts.titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (res.auto_caption && opts.descInput) {
+        const ac = res.auto_caption;
+        opts.descInput.value = ac.description || "";
+        opts.descInput.dataset.captionFilename = ac.filename || "";
+        opts.descInput.dataset.captionPath = ac.path || "";
+        opts.descInput.dispatchEvent(new Event("input", { bubbles: true }));
+        if (opts.tagsInput && ac.hashtags && ac.hashtags.length && !opts.tagsInput.value.trim()) {
+          opts.tagsInput.value = ac.hashtags.join(", ");
+        }
+        if (opts.commentInput && ac.first_comment && !opts.commentInput.value.trim()) {
+          opts.commentInput.value = ac.first_comment;
+        }
+        showToast(
+          `${t("new.video_picked", { name: res.filename })} · ${t("new.txt_loaded_automove", { name: ac.filename, n: opts.descInput.value.length })}`
+        );
+      } else {
+        showToast(t("new.video_picked", { name: res.filename || res.path }));
+      }
+    } catch (err) {
+      showToast(err.message || "Could not open file dialog.", true);
+    }
+  }
+
+  async function pickTxtIntoTextarea(textarea) {
+    // Try native OS picker FIRST so we get the REAL Windows path for Auto-Move to Posted/.
+    try {
+      const res = await api("/api/studio/pick-file", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "txt",
+          initial_dir: textarea.dataset.captionPath || document.getElementById("f-video-path")?.value.trim() || "",
+        }),
+      });
+      if (res.cancelled) return;
+      if (res.path) {
+        textarea.value = res.description || "";
+        textarea.dataset.captionFilename = res.filename || "";
+        textarea.dataset.captionPath = res.path;
+        let extraMsg = "";
+        if (textarea.id === "f-desc") {
+          if (res.first_comment) {
+            const fc = document.getElementById("f-fb-comment");
+            if (fc && !fc.value.trim()) {
+              fc.value = res.first_comment;
+              extraMsg += " · Pinned Comment split!";
+            }
+          }
+          if (res.hashtags && res.hashtags.length) {
+            const hi = document.getElementById("f-hashtags");
+            if (hi && !hi.value.trim()) hi.value = res.hashtags.join(", ");
+          }
+        }
+        if (res.removed_duplicates > 0) {
+          extraMsg += ` · removed ${res.removed_duplicates} dup line(s)`;
+        }
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        showToast(t("new.txt_loaded_automove", { name: res.filename, n: textarea.value.length }) + extraMsg);
+        return;
+      }
+    } catch {
+      /* Fallback to browser <input type="file"> when native picker is unavailable (e.g. headless). */
+    }
     const picker = el("input", { type: "file", accept: ".txt,text/plain" });
     picker.addEventListener("change", async () => {
       const file = picker.files && picker.files[0];
@@ -214,6 +300,7 @@
         } catch { /* fallback to raw cleaned */ }
         textarea.value = cleaned;
         textarea.dataset.captionFilename = file.name;
+        delete textarea.dataset.captionPath;
         textarea.dispatchEvent(new Event("input", { bubbles: true }));
         showToast(t("new.txt_loaded", { name: file.name, n: textarea.value.length }) + extraMsg);
       } catch (err) {
@@ -911,6 +998,8 @@
         privacy: card.querySelector(".fbp-privacy").value,
         scheduled: card.querySelector(".fbp-scheduled").value,
         comment: card.querySelector(".fbp-comment").value,
+        capFile: card.querySelector(".fbp-desc").dataset.captionFilename || "",
+        capPath: card.querySelector(".fbp-desc").dataset.captionPath || "",
       };
     }
 
@@ -949,14 +1038,17 @@
 
       const grid = el("div", { class: "form-grid" });
 
-      const vidLabel = el("label", { class: "full" }, t("fb.page_video_path"));
+      const vidLabel = el("label", { class: "full" });
+      const vidHead = el("div", { class: "field-head" });
       const vidInput = el("input", {
         type: "text",
         class: "fbp-video",
         placeholder: "E:\\videos\\page-video.mp4",
       });
       vidInput.value = saved.video_path || "";
-      vidLabel.append(vidInput);
+      const vidBrowse = el("button", { type: "button", class: "txt-btn" }, t("new.browse_short"));
+      vidHead.append(el("span", null, t("fb.page_video_path")), vidBrowse);
+      vidLabel.append(vidHead, vidInput);
 
       const fileLabel = el("label", { class: "full" }, t("fb.page_upload_file"));
       const fileInput = el("input", { type: "file", class: "fbp-file", accept: "video/*" });
@@ -971,6 +1063,8 @@
       const descHead = el("div", { class: "field-head" });
       const descInput = el("textarea", { rows: "2", class: "fbp-desc" });
       descInput.value = saved.desc || "";
+      if (saved.capFile) descInput.dataset.captionFilename = saved.capFile;
+      if (saved.capPath) descInput.dataset.captionPath = saved.capPath;
       const txtBtn = el("button", { type: "button", class: "txt-btn" }, t("new.load_txt"));
       txtBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -1012,6 +1106,17 @@
       const commentInput = el("input", { type: "text", class: "fbp-comment" });
       commentInput.value = saved.comment || "";
       commentLabel.append(commentInput);
+
+      vidBrowse.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        pickVideoIntoInput(vidInput, {
+          clearFileInput: fileInput,
+          titleInput,
+          descInput,
+          tagsInput,
+          commentInput,
+        });
+      });
 
       grid.append(
         vidLabel,
@@ -1398,9 +1503,17 @@
       facebook_first_comment: document.getElementById("f-fb-comment").value || null,
       tiktok_enabled: document.getElementById("t-tt").checked,
       tiktok_account: (document.getElementById("f-tt-account") && document.getElementById("f-tt-account").value) || null,
-      tiktok_mode: "draft",
+      tiktok_mode: (document.getElementById("f-tt-mode") && document.getElementById("f-tt-mode").value) || "draft",
       tiktok_caption: document.getElementById("f-tt-caption").value || null,
+      tiktok_direct_privacy_level: (document.getElementById("f-tt-privacy") && document.getElementById("f-tt-privacy").value) || null,
+      tiktok_allow_comment: Boolean(document.getElementById("f-tt-comment") && document.getElementById("f-tt-comment").checked),
+      tiktok_allow_duet: Boolean(document.getElementById("f-tt-duet") && document.getElementById("f-tt-duet").checked),
+      tiktok_allow_stitch: Boolean(document.getElementById("f-tt-stitch") && document.getElementById("f-tt-stitch").checked),
+      tiktok_brand_organic_toggle: Boolean(document.getElementById("f-tt-brand-org") && document.getElementById("f-tt-brand-org").checked),
+      tiktok_brand_content_toggle: Boolean(document.getElementById("f-tt-brand-paid") && document.getElementById("f-tt-brand-paid").checked),
+      tiktok_direct_consent_accepted: Boolean(document.getElementById("f-tt-consent") && document.getElementById("f-tt-consent").checked),
       caption_filename: document.getElementById("f-desc").dataset.captionFilename || null,
+      caption_path: document.getElementById("f-desc").dataset.captionPath || null,
     };
   }
 
@@ -1491,6 +1604,8 @@
             privacy,
             ai_generated: false,
             scheduled_at: scheduledAt,
+            caption_filename: card.querySelector(".fbp-desc").dataset.captionFilename || null,
+            caption_path: card.querySelector(".fbp-desc").dataset.captionPath || null,
             targets: {
               facebook: {
                 account: pageId,
@@ -1520,6 +1635,7 @@
             scheduled_at: scheduledAt,
             first_comment: firstComment,
             caption_filename: card.querySelector(".fbp-desc").dataset.captionFilename || null,
+            caption_path: card.querySelector(".fbp-desc").dataset.captionPath || null,
           });
         }
       }
@@ -1586,6 +1702,17 @@
       submitBtn.disabled = true;
       try {
         const basePayload = formPayload();
+        if (basePayload.tiktok_enabled && basePayload.tiktok_mode === "direct") {
+          if (!basePayload.tiktok_direct_privacy_level) {
+            throw new Error("TikTok Direct Post: choose a privacy level first.");
+          }
+          if (basePayload.tiktok_brand_content_toggle && basePayload.tiktok_direct_privacy_level === "SELF_ONLY") {
+            throw new Error("TikTok forbids Branded content with SELF_ONLY visibility.");
+          }
+          if (!basePayload.tiktok_direct_consent_accepted) {
+            throw new Error("TikTok Direct Post: accept the Music Usage & Publishing terms checkbox.");
+          }
+        }
         const rt = window.DAVIN_STUDIO_RUNTIME || {};
         if (
           basePayload.privacy === "public" &&
@@ -1612,12 +1739,14 @@
             ? cTagsRaw.split(",").map((s) => s.trim().replace(/^#+/, "")).filter(Boolean)
             : null;
           const cCapFile = c.querySelector(".nfp-desc").dataset.captionFilename || null;
+          const cCapPath = c.querySelector(".nfp-desc").dataset.captionPath || null;
           const item = {
             page_id: c.dataset.pageId,
             title: cTitle || null,
             description: cDesc || null,
             hashtags: cTags,
             caption_filename: cCapFile,
+            caption_path: cCapPath,
           };
           if (customVideo) {
             customVideoPages.push({
@@ -1633,6 +1762,7 @@
               scheduled_at: basePayload.scheduled_at,
               first_comment: basePayload.facebook_first_comment,
               caption_filename: item.caption_filename || basePayload.caption_filename,
+              caption_path: item.caption_path || basePayload.caption_path,
             });
           } else {
             sharedPages.push(item);
@@ -1668,9 +1798,18 @@
             if (payload.tiktok_enabled) {
               targets.tiktok = {
                 account: payload.tiktok_account || undefined,
-                mode: "draft",
+                mode: payload.tiktok_mode || "draft",
                 caption: payload.tiktok_caption || undefined,
               };
+              if (payload.tiktok_mode === "direct") {
+                targets.tiktok.direct_privacy_level = payload.tiktok_direct_privacy_level || undefined;
+                targets.tiktok.allow_comment = payload.tiktok_allow_comment;
+                targets.tiktok.allow_duet = payload.tiktok_allow_duet;
+                targets.tiktok.allow_stitch = payload.tiktok_allow_stitch;
+                targets.tiktok.brand_organic_toggle = payload.tiktok_brand_organic_toggle;
+                targets.tiktok.brand_content_toggle = payload.tiktok_brand_content_toggle;
+                targets.tiktok.direct_consent_accepted = payload.tiktok_direct_consent_accepted;
+              }
             }
             const meta = {
               schema_version: 1,
@@ -1681,6 +1820,8 @@
               privacy: payload.privacy,
               ai_generated: payload.ai_generated,
               scheduled_at: payload.scheduled_at,
+              caption_filename: payload.caption_filename,
+              caption_path: payload.caption_path,
               facebook_pages: sharedPages,
               targets,
             };
@@ -1936,9 +2077,23 @@
         if (target) pickTxtIntoTextarea(target);
       });
     }
+    const browseVideoBtn = document.getElementById("btn-browse-video");
+    if (browseVideoBtn) {
+      browseVideoBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        pickVideoIntoInput(document.getElementById("f-video-path"), {
+          clearFileInput: document.getElementById("f-upload-file"),
+          titleInput: document.getElementById("f-title"),
+          descInput: document.getElementById("f-desc"),
+          tagsInput: document.getElementById("f-hashtags"),
+          commentInput: document.getElementById("f-fb-comment"),
+        });
+      });
+    }
   }
 
   async function init() {
+    window.DAVIN_RELOAD_ACCOUNTS = loadAccounts;
     bindEvents();
     await loadState();
     await loadAccounts();

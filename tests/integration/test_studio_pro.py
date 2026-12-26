@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 
 from autoposter.config import Settings
-from autoposter.core.models import AccountStatus, Platform
+from autoposter.core.models import AccountStatus, JobStatus, Platform, PostSource, Privacy
 from autoposter.core.service import initialize_database
 from autoposter.core.studio_utils import (
     compute_next_slot,
@@ -345,3 +345,364 @@ async def test_telegram_setup_detect_chat_and_test_alert(make_settings: Any) -> 
             assert sent.status_code == 200
             assert sent.json()["telegram_sent"] is True
             assert send_route.call_count == 1
+
+
+async def test_sync_fb_pages_discovers_new_pages_without_relogin(make_settings: Any) -> None:
+    import respx
+
+    from autoposter.auth.token_store import InMemoryKeyProvider, TokenCipher, TokenStore
+
+    settings: Settings = make_settings(
+        allowed_hosts="127.0.0.1,localhost",
+        meta_graph_version="v27.0",
+    )
+    initialize_database(settings)
+    db_path = data_paths(settings.resolved_data_dir).db_path
+    store = TokenStore(db_path, TokenCipher(InMemoryKeyProvider()))
+    now = "2026-12-26T00:00:00Z"
+
+    existing = repo.upsert_account(
+        db_path,
+        platform=Platform.FACEBOOK,
+        external_id="PG_OLD",
+        display_name="Old Page",
+        make_default=True,
+        now_utc=now,
+    )
+    store.save_token(
+        account_id=existing.id,
+        kind="user",
+        access_token="user-tok-long",
+        refresh_token=None,
+        scopes="pages_show_list pages_manage_posts business_management",
+        access_expires_at=None,
+        refresh_expires_at=None,
+        now_utc=now,
+    )
+    app = create_app(settings, start_background_tasks=False, token_store=store)
+    transport = httpx.ASGITransport(app=app)
+    with respx.mock:
+        respx.get("https://graph.facebook.com/v27.0/me/accounts").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"id": "PG_OLD", "name": "Old Page", "access_token": "tok-old"},
+                        {"id": "PG_NEW_11", "name": "Brand New Page 11", "access_token": "tok-11"},
+                    ]
+                },
+            )
+        )
+        respx.get("https://graph.facebook.com/v27.0/me/businesses").mock(
+            return_value=httpx.Response(200, json={"data": []})
+        )
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as c:
+            res = await c.post(
+                "/api/studio/accounts/sync-fb-pages", headers={"X-Autoposter": "1"}
+            )
+            assert res.status_code == 200
+            data = res.json()
+            assert data["total_synced"] == 2
+            assert data["newly_added"] == 1
+            assert data["added_names"] == ["Brand New Page 11"]
+
+    accs = {a.external_id: a for a in repo.list_accounts(db_path, Platform.FACEBOOK)}
+    assert "PG_NEW_11" in accs
+    assert accs["PG_OLD"].is_default is True  # Default preserved!
+    assert accs["PG_NEW_11"].is_default is False
+
+
+async def test_telegram_rich_message_includes_all_platforms_links_and_emojis(
+    make_settings: Any, tmp_path: Path
+) -> None:
+    from autoposter.core.models import JobStatus, PostSource, Privacy
+    from autoposter.notify.telegram import _build_rich_text
+
+    settings: Settings = make_settings(allowed_hosts="127.0.0.1,localhost")
+    initialize_database(settings)
+    db_path = data_paths(settings.resolved_data_dir).db_path
+    now = "2026-12-26T00:00:00Z"
+
+    yt = repo.upsert_account(
+        db_path,
+        platform=Platform.YOUTUBE,
+        external_id="UC_TG",
+        display_name="Chomlak YT",
+        now_utc=now,
+    )
+    fb = repo.upsert_account(
+        db_path,
+        platform=Platform.FACEBOOK,
+        external_id="PG_TG",
+        display_name="Twenty4",
+        now_utc=now,
+    )
+    v = tmp_path / "tg.mp4"
+    v.write_bytes(b"x" * 2048)
+    repo.create_post_with_targets(
+        db_path,
+        post_id="p-tg-rich",
+        idempotency_key="k-tg-rich",
+        source=PostSource.UI,
+        video_path=str(v),
+        video_sha256="a" * 64,
+        video_size=v.stat().st_size,
+        thumbnail_path=None,
+        title="វីដេអូសាក Telegram",
+        description="desc",
+        hashtags=["Khmer", "Twenty4"],
+        privacy=Privacy.PUBLIC,
+        ai_generated=False,
+        probe=None,
+        scheduled_at=None,
+        targets_spec=[
+            {
+                "id": "t-tg-yt",
+                "platform": "youtube",
+                "account_ext": yt.external_id,
+                "adapter": "official",
+                "options": {},
+                "dry_run": False,
+                "effective_privacy": "public",
+                "status": "queued",
+                "pause_reason": None,
+                "event_message": "q",
+                "event_data": {},
+            },
+            {
+                "id": "t-tg-fb",
+                "platform": "facebook",
+                "account_ext": fb.external_id,
+                "adapter": "official",
+                "options": {"mode": "reel"},
+                "dry_run": False,
+                "effective_privacy": "PUBLISHED",
+                "status": "queued",
+                "pause_reason": None,
+                "event_message": "q",
+                "event_data": {},
+            },
+        ],
+        now_utc=now,
+    )
+    repo.transition_target_status(
+        db_path, "t-tg-fb", JobStatus.VALIDATING, now_utc=now, message="v"
+    )
+    repo.transition_target_status(db_path, "t-tg-fb", JobStatus.UPLOADING, now_utc=now, message="u")
+    repo.transition_target_status(
+        db_path, "t-tg-fb", JobStatus.PUBLISHED, published_at=now, now_utc=now, message="ok"
+    )
+    repo.update_target_result(
+        db_path,
+        "t-tg-fb",
+        platform_post_id="1537171568303511",
+        platform_url="/reel/1537171568303511/",
+        published_at=now,
+        now_utc=now,
+    )
+    tgt = repo.get_target(db_path, "t-tg-fb")
+    assert tgt is not None
+    text = _build_rich_text("published", "All done!", tgt, db_path=db_path)
+    assert "🎉🚀" in text
+    assert "វីដេអូសាក Telegram" in text
+    assert "https://www.facebook.com/reel/1537171568303511/" in text
+    assert "Chomlak YT" in text
+    assert "Twenty4" in text
+    assert "All Platforms Status" in text
+    assert "#Khmer" in text
+
+
+async def test_tiktok_creator_info_reports_scope_and_queries_live(make_settings: Any) -> None:
+    import respx
+
+    from autoposter.auth.token_store import InMemoryKeyProvider, TokenCipher, TokenStore
+
+    settings: Settings = make_settings(
+        allowed_hosts="127.0.0.1,localhost",
+        tiktok_direct_post_enabled=True,
+    )
+    initialize_database(settings)
+    db_path = data_paths(settings.resolved_data_dir).db_path
+    store = TokenStore(db_path, TokenCipher(InMemoryKeyProvider()))
+    now = "2026-12-26T00:00:00Z"
+
+    tt = repo.upsert_account(
+        db_path,
+        platform=Platform.TIKTOK,
+        external_id="tt_open_direct",
+        display_name="Davin TT",
+        make_default=True,
+        now_utc=now,
+    )
+    # 1) Missing video.publish scope -> returns helpful re-login notice.
+    store.save_token(
+        account_id=tt.id,
+        kind="user",
+        access_token="tt-tok-draft",
+        refresh_token=None,
+        scopes="user.info.basic,video.upload",
+        access_expires_at=None,
+        refresh_expires_at=None,
+        now_utc=now,
+    )
+    app = create_app(settings, start_background_tasks=False, token_store=store)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as c:
+        r1 = await c.get("/api/studio/tiktok/creator-info")
+        assert r1.status_code == 200
+        assert r1.json()["has_publish_scope"] is False
+
+    # 2) With video.publish scope -> queries TikTok creator_info/query/.
+    store.save_token(
+        account_id=tt.id,
+        kind="user",
+        access_token="tt-tok-pub",
+        refresh_token=None,
+        scopes="user.info.basic,video.upload,video.publish",
+        access_expires_at=None,
+        refresh_expires_at=None,
+        now_utc=now,
+    )
+    with respx.mock:
+        respx.post("https://open.tiktokapis.com/v2/post/publish/creator_info/query/").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "error": {"code": "ok"},
+                    "data": {
+                        "creator_nickname": "DavinCreator",
+                        "max_video_post_duration_sec": 600,
+                        "privacy_level_options": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"],
+                        "comment_disabled": False,
+                        "duet_disabled": True,
+                        "stitch_disabled": False,
+                    },
+                },
+            )
+        )
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as c:
+            r2 = await c.get("/api/studio/tiktok/creator-info")
+            assert r2.status_code == 200
+            body = r2.json()
+            assert body["has_publish_scope"] is True
+            assert body["creator_info"]["creator_nickname"] == "DavinCreator"
+            assert body["creator_info"]["duet_disabled"] is True
+
+
+async def test_native_picker_and_cross_folder_move_to_posted(
+    make_settings: Any, tmp_path: Path, monkeypatch: Any
+) -> None:
+    from autoposter.core.service import maybe_move_post_to_posted
+    from autoposter.web import studio_routes
+
+    settings: Settings = make_settings(allowed_hosts="127.0.0.1,localhost")
+    initialize_database(settings)
+    db_path = data_paths(settings.resolved_data_dir).db_path
+    now = "2026-12-26T09:00:00Z"
+
+    vid_dir = tmp_path / "videos"
+    cap_dir = tmp_path / "captions"
+    vid_dir.mkdir()
+    cap_dir.mkdir()
+    vid_path = vid_dir / "ep_khmer_01.mp4"
+    vid_path.write_bytes(b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom")
+    sidecar_txt = vid_dir / "ep_khmer_01.txt"
+    sidecar_txt.write_text(
+        "\ufeffរឿងខ្លីភាគ ១ #Khmer\n--- Pinned Comment ---\nចុច Follow!",
+        encoding="utf-8",
+    )
+    external_txt = cap_dir / "custom_caption.txt"
+    external_txt.write_text(
+        "Caption ផ្សេងនៅ folder ផ្សេង #Automation",
+        encoding="utf-8",
+    )
+
+    # 1) Test /api/studio/pick-file for both video (auto-caption) and txt.
+    monkeypatch.setattr(studio_routes, "_open_native_dialog", lambda kind, init_dir: str(vid_path))
+    app = create_app(settings, start_background_tasks=False)
+    transport = httpx.ASGITransport(app=app)
+    hdr = {"X-Autoposter": "1"}
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:8765") as c:
+        rv = await c.post("/api/studio/pick-file", headers=hdr, json={"kind": "video"})
+        assert rv.status_code == 200
+        rv_json = rv.json()
+        assert rv_json["path"] == str(vid_path)
+        assert rv_json["auto_caption"]["path"] == str(sidecar_txt)
+        assert rv_json["auto_caption"]["first_comment"] == "ចុច Follow!"
+
+        monkeypatch.setattr(
+            studio_routes, "_open_native_dialog", lambda kind, init_dir: str(external_txt)
+        )
+        rt = await c.post("/api/studio/pick-file", headers=hdr, json={"kind": "txt"})
+        assert rt.status_code == 200
+        assert rt.json()["path"] == str(external_txt)
+        assert "Automation" in rt.json()["hashtags"]
+
+    # 2) Queue post with separate caption_path in captions/, mark published, verify BOTH move!
+    fb_acc = repo.upsert_account(
+        db_path,
+        platform=Platform.FACEBOOK,
+        external_id="999001",
+        display_name="Move Test Page",
+        make_default=True,
+        now_utc=now,
+    )
+    assert fb_acc.id > 0
+    post_id = "move-test-post-1"
+    target_id = "move-test-target-1"
+    repo.create_post_with_targets(
+        db_path,
+        post_id=post_id,
+        idempotency_key="idem-move-test-001",
+        source=PostSource.UI,
+        video_path=str(vid_path),
+        video_sha256="a" * 64,
+        video_size=vid_path.stat().st_size,
+        thumbnail_path=None,
+        title="Move Test",
+        description="desc",
+        hashtags=["khmer"],
+        privacy=Privacy.PRIVATE,
+        ai_generated=False,
+        probe=None,
+        scheduled_at=None,
+        targets_spec=[
+            {
+                "id": target_id,
+                "platform": Platform.FACEBOOK,
+                "account_ext": fb_acc.external_id,
+                "options": {"mode": "reel", "caption_path": str(external_txt)},
+                "effective_privacy": "DRAFT",
+                "status": JobStatus.QUEUED,
+                "pause_reason": None,
+                "dry_run": False,
+                "event_message": "Queued for move test",
+            }
+        ],
+        now_utc=now,
+    )
+    repo.transition_target_status(
+        db_path, target_id, to_status=JobStatus.VALIDATING, message="validating", now_utc=now
+    )
+    repo.transition_target_status(
+        db_path, target_id, to_status=JobStatus.UPLOADING, message="uploading", now_utc=now
+    )
+    repo.transition_target_status(
+        db_path,
+        target_id,
+        to_status=JobStatus.PUBLISHED,
+        message="Published for move test",
+        published_at=now,
+        now_utc=now,
+    )
+
+    moved = maybe_move_post_to_posted(db_path, post_id, now_utc=now)
+    assert moved is not None
+    # Video and matching sidecar .txt moved out of videos/ -> videos/Posted/
+    assert not vid_path.exists()
+    assert (vid_dir / "Posted" / "ep_khmer_01.mp4").is_file()
+    assert not sidecar_txt.exists()
+    assert (vid_dir / "Posted" / "ep_khmer_01.txt").is_file()
+    # Separate external caption .txt moved out of captions/ -> captions/Posted/
+    assert not external_txt.exists()
+    assert (cap_dir / "Posted" / "custom_caption.txt").is_file()

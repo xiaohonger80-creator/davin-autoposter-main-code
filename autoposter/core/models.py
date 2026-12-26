@@ -164,6 +164,13 @@ class TikTokTargetOptions(StrictModel):
     account: str | None = None
     mode: TikTokMode = TikTokMode.DRAFT
     caption: str | None = None
+    direct_privacy_level: str | None = None
+    allow_comment: bool = False
+    allow_duet: bool = False
+    allow_stitch: bool = False
+    brand_content_toggle: bool = False
+    brand_organic_toggle: bool = False
+    direct_consent_accepted: bool = False
 
 
 Hashtag = Annotated[str, Field(pattern=r"^[^\s#]+$")]

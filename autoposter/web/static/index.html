@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DAVIN Autoposter Studio</title>
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=1">
-  <link rel="stylesheet" href="/static/style.css?v=15">
-  <link rel="stylesheet" href="/static/studio.css?v=2">
+  <link rel="stylesheet" href="/static/style.css?v=19">
+  <link rel="stylesheet" href="/static/studio.css?v=3">
 </head>
 <body>
   <header class="banner" id="mode-banner" role="status">
@@ -125,12 +125,16 @@
           <h2 id="h-new-post"></h2>
           <form id="new-post-form" class="form-grid">
             <label class="full">
-              <span data-i18n="new.video_path"></span>
+              <div class="field-head">
+                <span data-i18n="new.video_path"></span>
+                <button type="button" id="btn-browse-video" class="txt-btn" data-i18n="new.browse_video"></button>
+              </div>
               <input id="f-video-path" type="text" placeholder="E:\videos\រឿង ភាគ ១ 🌾.mp4">
             </label>
             <label class="full">
               <span data-i18n="new.upload_file"></span>
               <input id="f-upload-file" type="file" accept="video/*">
+              <small class="meta-line" data-i18n="new.upload_copy_hint"></small>
             </label>
             <label class="full">
               <span data-i18n="new.thumbnail_path"></span>
@@ -244,13 +248,51 @@
               <div class="target-box">
                 <label class="inline-check">
                   <input id="t-tt" type="checkbox" checked>
-                  <span>TikTok (Draft inbox)</span>
+                  <span>TikTok</span>
                 </label>
                 <div class="target-fields">
                   <label>
                     <span data-i18n="new.tt_account"></span>
                     <select id="f-tt-account"></select>
                   </label>
+                  <label>
+                    <span>TikTok Mode</span>
+                    <select id="f-tt-mode">
+                      <option value="draft">Draft inbox (safe / Sandbox)</option>
+                      <option value="direct">Direct Post (Audit-ready / Public)</option>
+                    </select>
+                  </label>
+                  <div id="tt-direct-panel" class="full hidden" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elev);">
+                    <div class="btn-row" style="margin-bottom:8px;">
+                      <button type="button" id="btn-tt-creator-info" class="secondary">Load Creator Info</button>
+                      <span id="tt-creator-status" class="meta-line"></span>
+                    </div>
+                    <div class="target-fields">
+                      <label>
+                        <span>Who can view (required for Direct Post)</span>
+                        <select id="f-tt-privacy">
+                          <option value="">-- Choose privacy --</option>
+                          <option value="PUBLIC_TO_EVERYONE">PUBLIC_TO_EVERYONE</option>
+                          <option value="MUTUAL_FOLLOW_FRIENDS">MUTUAL_FOLLOW_FRIENDS</option>
+                          <option value="FOLLOWER_OF_CREATOR">FOLLOWER_OF_CREATOR</option>
+                          <option value="SELF_ONLY">SELF_ONLY (private / Sandbox)</option>
+                        </select>
+                      </label>
+                      <div class="btn-row">
+                        <label class="inline-check"><input id="f-tt-comment" type="checkbox"><span>Allow Comment</span></label>
+                        <label class="inline-check"><input id="f-tt-duet" type="checkbox"><span>Allow Duet</span></label>
+                        <label class="inline-check"><input id="f-tt-stitch" type="checkbox"><span>Allow Stitch</span></label>
+                      </div>
+                      <div class="full btn-row">
+                        <label class="inline-check"><input id="f-tt-brand-org" type="checkbox"><span>Your brand</span></label>
+                        <label class="inline-check"><input id="f-tt-brand-paid" type="checkbox"><span>Branded content</span></label>
+                      </div>
+                      <label class="full inline-check">
+                        <input id="f-tt-consent" type="checkbox">
+                        <span class="meta-line">I agree to TikTok's Music Usage Confirmation &amp; Content Publishing terms (direct upload).</span>
+                      </label>
+                    </div>
+                  </div>
                   <label class="full">
                     <div class="field-head">
                       <span data-i18n="new.tt_caption"></span>
@@ -286,6 +328,7 @@
             <input id="fb-search" type="text" placeholder="Search Facebook Pages…">
             <button type="button" id="btn-fb-select-all" class="secondary" data-i18n="fb.select_all"></button>
             <button type="button" id="btn-fb-clear-all" class="secondary" data-i18n="fb.clear_all"></button>
+            <button type="button" id="btn-sync-pages-fb" class="primary" data-i18n="accounts.sync_pages"></button>
           </div>
           <form id="fb-batch-form">
             <div id="fb-batch-pages"></div>
@@ -317,7 +360,13 @@
             <h3>Batch Folder Import (#9)</h3>
             <p class="muted">Point to a folder with video.mp4 + matching video.txt (+ optional .jpg/.png cover).</p>
             <div class="form-grid">
-              <label class="full"><span>Folder path</span><input id="sp-batch-folder" type="text" placeholder="E:\videos\season1"></label>
+              <label class="full">
+                <div class="field-head">
+                  <span>Folder path</span>
+                  <button type="button" id="btn-sp-browse-folder" class="txt-btn">📂 Browse Folder</button>
+                </div>
+                <input id="sp-batch-folder" type="text" placeholder="E:\videos\season1">
+              </label>
               <label><span>Privacy</span><select id="sp-batch-privacy"><option value="private">private / draft</option><option value="public">public</option></select></label>
               <label class="inline-check"><input id="sp-batch-yt" type="checkbox"><span>YouTube</span></label>
               <label class="inline-check"><input id="sp-batch-tt" type="checkbox"><span>TikTok (inbox)</span></label>
@@ -574,7 +623,10 @@
           </div>
         </div>
         <div class="card">
-          <h2 id="h-accounts"></h2>
+          <div class="row-between">
+            <h2 id="h-accounts"></h2>
+            <button type="button" id="btn-sync-pages" class="primary" data-i18n="accounts.sync_pages"></button>
+          </div>
           <p class="note-box" data-i18n="accounts.dev_mode_note"></p>
           <div id="accounts-list" class="account-grid"></div>
         </div>
@@ -643,7 +695,7 @@
     </main>
   </div>
 
-  <script src="/static/app.js?v=16"></script>
-  <script src="/static/studio.js?v=3"></script>
+  <script src="/static/app.js?v=19"></script>
+  <script src="/static/studio.js?v=6"></script>
 </body>
 </html>

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import shutil
+import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 import httpx
@@ -220,6 +223,64 @@ class TelegramConfigReq(BaseModel):
 class TelegramDetectReq(BaseModel):
     model_config = ConfigDict(extra="forbid")
     bot_token: str | None = None
+
+
+class PickFileReq(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["video", "txt", "image", "folder"] = "video"
+    initial_dir: str = ""
+
+
+def _open_native_dialog(kind: str, initial_dir: str) -> str | None:
+    """Open a native OS file/folder picker in a short-lived subprocess (keeps real path)."""
+    script = r"""
+import json, sys
+import tkinter as tk
+from tkinter import filedialog
+kind, init_dir = sys.argv[1], sys.argv[2]
+root = tk.Tk()
+root.withdraw()
+root.attributes("-topmost", True)
+try:
+    if kind == "folder":
+        res = filedialog.askdirectory(initialdir=init_dir or None, title="Select Folder")
+    elif kind == "txt":
+        res = filedialog.askopenfilename(
+            initialdir=init_dir or None,
+            title="Select Caption (.txt)",
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
+        )
+    elif kind == "image":
+        res = filedialog.askopenfilename(
+            initialdir=init_dir or None,
+            title="Select Image",
+            filetypes=[("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")],
+        )
+    else:
+        res = filedialog.askopenfilename(
+            initialdir=init_dir or None,
+            title="Select Video (Auto-Move to Posted/)",
+            filetypes=[("Videos", "*.mp4 *.mov *.mkv *.webm *.m4v"), ("All files", "*.*")],
+        )
+    print(json.dumps({"path": res or ""}, ensure_ascii=True))
+finally:
+    root.destroy()
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script, kind, initial_dir],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError((proc.stderr or proc.stdout or "File picker failed").strip()[:240])
+    out = (proc.stdout or "").strip().splitlines()
+    if not out:
+        return None
+    data = json.loads(out[-1])
+    picked = str(data.get("path") or "").strip()
+    return picked or None
 
 
 def build_studio_router(
@@ -1010,7 +1071,15 @@ def build_studio_router(
         tg_error: str | None = None
         if tok and cid:
             try:
-                await TelegramNotifier(tok, cid).send("DAVIN Autoposter", body.message)
+                sample_target = None
+                recent_posts = repo.list_posts(db_path, limit=1)
+                if recent_posts and recent_posts[0].targets:
+                    sample_target = recent_posts[0].targets[0]
+                await TelegramNotifier(tok, cid, db_path=db_path).send(
+                    "published" if sample_target is not None else "🔔✨ DAVIN Autoposter Test",
+                    body.message,
+                    sample_target,
+                )
             except Exception as exc:
                 tg_error = str(exc)[:200]
         await MultiNotifier(notifiers).send("DAVIN Autoposter", body.message)
@@ -1047,6 +1116,149 @@ def build_studio_router(
         res = repo_studio.cleanup_placeholder_accounts(db_path)
         await hub.publish("accounts_updated", res)
         return res
+
+    # --- TikTok Direct Post Creator Info (Audit-ready!) ---
+    @router.get("/tiktok/creator-info")
+    async def api_tiktok_creator_info(account_id: int | None = None) -> dict[str, Any]:
+        from autoposter.uploaders.tiktok import TikTokUploader
+
+        tt = uploaders.get(Platform.TIKTOK)
+        if not isinstance(tt, TikTokUploader):
+            raise HTTPException(status_code=500, detail="TikTok uploader unavailable.")
+        tt_accs = [
+            a for a in repo.list_accounts(db_path, Platform.TIKTOK) if a.status.value == "connected"
+        ]
+        target_acc = (
+            next((a for a in tt_accs if a.id == account_id), None)
+            if account_id is not None
+            else (
+                next((a for a in tt_accs if a.is_default), None)
+                or (tt_accs[0] if tt_accs else None)
+            )
+        )
+        if target_acc is None:
+            raise HTTPException(status_code=404, detail="No connected TikTok account found.")
+        tok = store.get_token(target_acc.id, kind="user")
+        scopes = str(tok.scopes if tok else "")
+        has_pub = "video.publish" in scopes
+        if not has_pub:
+            return {
+                "account_id": target_acc.id,
+                "display_name": target_acc.display_name,
+                "direct_post_enabled": cfg.tiktok_direct_post_enabled,
+                "has_publish_scope": False,
+                "scopes": scopes,
+                "message": (
+                    "Re-login TikTok once (Accounts -> + Login TikTok) "
+                    "to grant video.publish scope."
+                ),
+            }
+        try:
+            info = await tt.query_creator_info(target_acc.id)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "account_id": target_acc.id,
+            "display_name": target_acc.display_name,
+            "direct_post_enabled": cfg.tiktok_direct_post_enabled,
+            "has_publish_scope": True,
+            "scopes": scopes,
+            "creator_info": info,
+        }
+
+    # --- Sync Newly Created / Assigned Facebook Pages (zero re-login, 100+ Pages!) ---
+    @router.post("/accounts/sync-fb-pages")
+    async def api_sync_fb_pages() -> dict[str, Any]:
+        from autoposter.uploaders.facebook import FacebookUploader
+
+        fb = uploaders.get(Platform.FACEBOOK)
+        if not isinstance(fb, FacebookUploader):
+            raise HTTPException(status_code=500, detail="Facebook uploader unavailable.")
+
+        fb_accs = [
+            a
+            for a in repo.list_accounts(db_path, Platform.FACEBOOK)
+            if a.status.value == "connected"
+        ]
+        # Collect unique user tokens so multiple connected Facebook profiles all get synced.
+        unique_tokens: list[tuple[str, str, str | None]] = []
+        seen_toks: set[str] = set()
+        for acc in fb_accs:
+            tok = store.get_token(acc.id, kind="user")
+            if tok is not None and tok.access_token and tok.access_token not in seen_toks:
+                seen_toks.add(tok.access_token)
+                unique_tokens.append((tok.access_token, tok.scopes, tok.access_expires_at))
+
+        if not unique_tokens:
+            raise HTTPException(
+                status_code=400,
+                detail="No saved Facebook user token found. Login Facebook once first.",
+            )
+
+        existing_ids = {a.external_id for a in fb_accs}
+        added_names: list[str] = []
+        updated_count = 0
+        synced_ids: set[str] = set()
+        errors: list[str] = []
+        now_utc = format_utc(active_clock.now())
+
+        for user_tok, scopes, expires_at in unique_tokens:
+            try:
+                pages = await fb.list_pages(user_tok, include_business=True)
+            except Exception as exc:
+                errors.append(str(exc)[:180])
+                continue
+            for page in pages:
+                pid = str(page["page_id"])
+                if pid in synced_ids:
+                    continue
+                synced_ids.add(pid)
+                is_new = pid not in existing_ids
+                acc = repo.upsert_account(
+                    db_path,
+                    platform=Platform.FACEBOOK,
+                    external_id=pid,
+                    display_name=str(page["name"]),
+                    make_default=False,
+                    now_utc=now_utc,
+                )
+                store.save_token(
+                    account_id=acc.id,
+                    kind="user",
+                    access_token=user_tok,
+                    refresh_token=None,
+                    scopes=scopes,
+                    access_expires_at=expires_at,
+                    refresh_expires_at=None,
+                    now_utc=now_utc,
+                )
+                store.save_token(
+                    account_id=acc.id,
+                    kind="page",
+                    access_token=str(page["access_token"]),
+                    refresh_token=None,
+                    scopes=scopes,
+                    access_expires_at=None,
+                    refresh_expires_at=None,
+                    now_utc=now_utc,
+                )
+                if is_new:
+                    existing_ids.add(pid)
+                    added_names.append(str(page["name"]))
+                else:
+                    updated_count += 1
+
+        if not synced_ids and errors:
+            raise HTTPException(status_code=400, detail="; ".join(errors))
+
+        await hub.publish("accounts_updated", {"synced_fb_pages": len(synced_ids)})
+        return {
+            "total_synced": len(synced_ids),
+            "newly_added": len(added_names),
+            "added_names": added_names,
+            "updated_count": updated_count,
+            "errors": errors,
+        }
 
     # --- Add Unlimited Extra Facebook Pages (>10 / 100+) Manually via Page Token ---
     @router.post("/accounts/add-fb-page-manual")
@@ -1087,6 +1299,51 @@ def build_studio_router(
         )
         await hub.publish("accounts_updated", {"added_page": page_id})
         return {"account": acc.model_dump(mode="json")}
+
+    # --- Native OS File/Folder Picker (preserves real path for Auto-Move to Posted/) ---
+    @router.post("/pick-file")
+    async def api_pick_file(body: PickFileReq) -> dict[str, Any]:
+        init_dir = body.initial_dir.strip()
+        if init_dir:
+            p_init = Path(init_dir)
+            if p_init.is_file():
+                init_dir = str(p_init.parent)
+            elif not p_init.is_dir():
+                init_dir = ""
+        try:
+            picked = await asyncio.to_thread(_open_native_dialog, body.kind, init_dir)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=501, detail=f"Native picker unavailable: {exc}"
+            ) from exc
+        if not picked:
+            return {"cancelled": True, "path": None}
+        chosen = Path(picked)
+        if body.kind == "txt" and chosen.is_file():
+            raw = chosen.read_text(encoding="utf-8-sig", errors="replace")
+            parsed = parse_caption_txt(raw)
+            return {
+                "cancelled": False,
+                "path": str(chosen),
+                "filename": chosen.name,
+                **parsed,
+            }
+        resp: dict[str, Any] = {
+            "cancelled": False,
+            "path": str(chosen),
+            "filename": chosen.name,
+        }
+        if body.kind == "video" and chosen.is_file():
+            sidecar_txt = chosen.with_suffix(".txt")
+            if sidecar_txt.is_file():
+                raw = sidecar_txt.read_text(encoding="utf-8-sig", errors="replace")
+                parsed = parse_caption_txt(raw)
+                resp["auto_caption"] = {
+                    "path": str(sidecar_txt),
+                    "filename": sidecar_txt.name,
+                    **parsed,
+                }
+        return resp
 
     # --- #10+ Keep unused os import out ---
     _ = os.name

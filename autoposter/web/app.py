@@ -92,6 +92,7 @@ class FacebookPageOverride(BaseModel):
     description: str | None = None
     hashtags: list[str] | None = None
     caption_filename: str | None = None
+    caption_path: str | None = None
 
 
 class PostCreateRequest(BaseModel):
@@ -120,7 +121,15 @@ class PostCreateRequest(BaseModel):
     tiktok_account: str | None = None
     tiktok_mode: str = "draft"
     tiktok_caption: str | None = None
+    tiktok_direct_privacy_level: str | None = None
+    tiktok_allow_comment: bool = False
+    tiktok_allow_duet: bool = False
+    tiktok_allow_stitch: bool = False
+    tiktok_brand_content_toggle: bool = False
+    tiktok_brand_organic_toggle: bool = False
+    tiktok_direct_consent_accepted: bool = False
     caption_filename: str | None = None
+    caption_path: str | None = None
     dry_run: bool = False
 
 
@@ -172,6 +181,7 @@ class FacebookPagePostItem(BaseModel):
     scheduled_at: str | None = None
     first_comment: str | None = None
     caption_filename: str | None = None
+    caption_path: str | None = None
 
 
 class FacebookBatchRequest(BaseModel):
@@ -224,6 +234,15 @@ def _build_sidecar_dict(body: PostCreateRequest, thumbnail_name: str | None) -> 
             tt["account"] = body.tiktok_account
         if body.tiktok_caption is not None and body.tiktok_caption != "":
             tt["caption"] = body.tiktok_caption
+        if body.tiktok_mode == "direct":
+            if body.tiktok_direct_privacy_level:
+                tt["direct_privacy_level"] = body.tiktok_direct_privacy_level
+            tt["allow_comment"] = body.tiktok_allow_comment
+            tt["allow_duet"] = body.tiktok_allow_duet
+            tt["allow_stitch"] = body.tiktok_allow_stitch
+            tt["brand_content_toggle"] = body.tiktok_brand_content_toggle
+            tt["brand_organic_toggle"] = body.tiktok_brand_organic_toggle
+            tt["direct_consent_accepted"] = body.tiktok_direct_consent_accepted
         targets["tiktok"] = tt
 
     if not targets:
@@ -280,6 +299,7 @@ def create_app(
             TelegramNotifier(
                 cfg.telegram_bot_token.get_secret_value() if cfg.telegram_bot_token else None,
                 cfg.telegram_chat_id,
+                db_path=db_path,
             ),
         ]
     )
@@ -304,7 +324,7 @@ def create_app(
                 [
                     ConsoleNotifier(),
                     WindowsToastNotifier(enabled=cfg.notify_desktop),
-                    TelegramNotifier(tok, cid),
+                    TelegramNotifier(tok, cid, db_path=db_path),
                 ]
             ).send(event, message, target)
         else:
@@ -539,13 +559,19 @@ def create_app(
         if result.post_detail is None:
             plans_json = [p.model_dump(mode="json") for p in result.plans]
             return JSONResponse({"dry_run": True, "plans": plans_json})
-        if body.caption_filename:
-            cap_name = Path(body.caption_filename.strip()).name
-            if cap_name.lower().endswith(".txt"):
-                now_utc = format_utc(active_clock.now())
+        if body.caption_filename or body.caption_path:
+            now_utc = format_utc(active_clock.now())
+            cap_name = (
+                Path(body.caption_filename.strip()).name if body.caption_filename else ""
+            )
+            cap_full = body.caption_path.strip() if body.caption_path else ""
+            if cap_name.lower().endswith(".txt") or cap_full.lower().endswith(".txt"):
                 for target in result.post_detail.targets:
                     opts = dict(target.options)
-                    opts["caption_filename"] = cap_name
+                    if cap_name.lower().endswith(".txt"):
+                        opts["caption_filename"] = cap_name
+                    if cap_full.lower().endswith(".txt"):
+                        opts["caption_path"] = cap_full
                     repo.update_target_options(db_path, target.id, opts, now_utc=now_utc)
         # Apply per-page overrides for the first FB Page and attach extra shared-video FB Pages
         # onto the SAME post_id so duplicate_warning never pauses multi-Page shared posts!
@@ -572,6 +598,10 @@ def create_app(
                     cname = Path(first_ov.caption_filename.strip()).name
                     if cname.lower().endswith(".txt"):
                         opts["caption_filename"] = cname
+                if first_ov.caption_path:
+                    cpath = first_ov.caption_path.strip()
+                    if cpath.lower().endswith(".txt"):
+                        opts["caption_path"] = cpath
                 repo.update_target_options(db_path, first_fb_target.id, opts, now_utc=now_utc)
                 eff_priv = first_fb_target.effective_privacy or "DRAFT"
                 t_status = first_fb_target.status
@@ -607,6 +637,11 @@ def create_app(
                     cname = Path(extra_cap.strip()).name
                     if cname.lower().endswith(".txt"):
                         e_opts["caption_filename"] = cname
+                extra_cap_path = extra.caption_path or body.caption_path
+                if extra_cap_path:
+                    cpath = extra_cap_path.strip()
+                    if cpath.lower().endswith(".txt"):
+                        e_opts["caption_path"] = cpath
                 repo.add_facebook_target_to_post(
                     db_path,
                     post_id=result.post_detail.post.id,
@@ -688,6 +723,10 @@ def create_app(
                         cap_name = Path(item.caption_filename.strip()).name
                         if cap_name.lower().endswith(".txt"):
                             opts["caption_filename"] = cap_name
+                    if item.caption_path:
+                        cap_full = item.caption_path.strip()
+                        if cap_full.lower().endswith(".txt"):
+                            opts["caption_path"] = cap_full
                     repo.update_target_options(db_path, target.id, opts, now_utc=now_utc)
                 created.append(
                     {
@@ -729,6 +768,8 @@ def create_app(
                     out_fh.write(chunk)
             payload = json.loads(metadata)
             extra_fb_pages = payload.pop("facebook_pages", None) or []
+            upload_caption_path = str(payload.pop("caption_path", None) or "").strip()
+            upload_caption_name = str(payload.pop("caption_filename", None) or "").strip()
             if extra_fb_pages and isinstance(payload.get("targets"), dict):
                 fb_t = payload["targets"].get("facebook")
                 if isinstance(fb_t, dict) and extra_fb_pages[0].get("page_id"):
@@ -749,10 +790,18 @@ def create_app(
                     None,
                 )
                 for target in result.post_detail.targets:
+                    opts = dict(target.options)
+                    changed_opts = False
+                    if upload_caption_path.lower().endswith(".txt"):
+                        opts["caption_path"] = upload_caption_path
+                        changed_opts = True
+                    if upload_caption_name.lower().endswith(".txt"):
+                        opts["caption_filename"] = Path(upload_caption_name).name
+                        changed_opts = True
                     if target.platform == Platform.FACEBOOK:
-                        opts = dict(target.options)
                         opts.setdefault("title", result.post_detail.post.title)
                         opts.setdefault("hashtags", result.post_detail.post.hashtags)
+                        changed_opts = True
                         if extra_fb_pages and isinstance(extra_fb_pages[0], dict):
                             ov0 = extra_fb_pages[0]
                             if ov0.get("title"):
@@ -765,6 +814,13 @@ def create_app(
                                     for h in ov0["hashtags"]
                                     if str(h).strip()
                                 ]
+                            if str(ov0.get("caption_path") or "").lower().endswith(".txt"):
+                                opts["caption_path"] = str(ov0["caption_path"]).strip()
+                            if str(ov0.get("caption_filename") or "").lower().endswith(".txt"):
+                                opts["caption_filename"] = Path(
+                                    str(ov0["caption_filename"]).strip()
+                                ).name
+                    if changed_opts:
                         repo.update_target_options(db_path, target.id, opts, now_utc=now_utc)
                 if extra_fb_pages and len(extra_fb_pages) > 1 and not result.deduplicated:
                     seen_ids = {
@@ -802,6 +858,12 @@ def create_app(
                         }
                         if first_comment:
                             e_opts["first_comment"] = str(first_comment)
+                        ov_cp = str(ov.get("caption_path") or upload_caption_path or "").strip()
+                        if ov_cp.lower().endswith(".txt"):
+                            e_opts["caption_path"] = ov_cp
+                        ov_cn = str(ov.get("caption_filename") or upload_caption_name or "").strip()
+                        if ov_cn.lower().endswith(".txt"):
+                            e_opts["caption_filename"] = Path(ov_cn).name
                         repo.add_facebook_target_to_post(
                             db_path,
                             post_id=result.post_detail.post.id,

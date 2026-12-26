@@ -392,6 +392,11 @@ class TikTokUploader(BaseUploader):
             assert_not_public_in_safe_mode(
                 Platform.TIKTOK, privacy_choice, safe_mode=job.safe_mode
             )
+            branded = bool(job.options.get("brand_content_toggle", False))
+            if branded and privacy_choice == "SELF_ONLY":
+                raise PermanentError(
+                    "TikTok forbids Branded content with SELF_ONLY (private) visibility."
+                )
             endpoint = f"{self._api_base}/v2/post/publish/video/init/"
             caption = (
                 job.options.get("caption")
@@ -405,6 +410,8 @@ class TikTokUploader(BaseUploader):
                     "disable_duet": not bool(job.options.get("allow_duet", False)),
                     "disable_stitch": not bool(job.options.get("allow_stitch", False)),
                     "disable_comment": not bool(job.options.get("allow_comment", False)),
+                    "brand_content_toggle": branded,
+                    "brand_organic_toggle": bool(job.options.get("brand_organic_toggle", False)),
                     "is_aigc": bool(job.ai_generated),
                 },
                 "source_info": source_info,

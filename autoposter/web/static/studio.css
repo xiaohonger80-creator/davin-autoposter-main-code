@@ -183,3 +183,11 @@
 }
 .studio-stat .k { font-size: 12px; color: var(--muted); }
 .studio-stat .v { font-size: 20px; font-weight: 800; margin-top: 2px; }
+
+/* Jewel-tone category accents on Studio Pro tabs */
+#studio-tabs button[data-tab="batch"].active { background: rgba(14, 165, 233, 0.16); border-color: #0ea5e9; color: var(--accent-text); }
+#studio-tabs button[data-tab="groups"].active { background: rgba(16, 185, 129, 0.16); border-color: #10b981; color: var(--ok-text); }
+#studio-tabs button[data-tab="media"].active { background: rgba(139, 92, 246, 0.18); border-color: #8b5cf6; color: var(--purple-text); }
+#studio-tabs button[data-tab="ai"].active { background: rgba(192, 38, 211, 0.18); border-color: #c026d3; color: var(--purple-text); }
+#studio-tabs button[data-tab="health"].active { background: rgba(234, 179, 8, 0.16); border-color: #eab308; color: var(--warn-text); }
+#studio-tabs button[data-tab="control"].active { background: rgba(244, 63, 94, 0.16); border-color: #f43f5e; color: var(--danger-text); }

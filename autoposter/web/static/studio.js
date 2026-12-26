@@ -547,6 +547,24 @@
         }
       });
     }
+    const browseFolderBtn = document.getElementById("btn-sp-browse-folder");
+    if (browseFolderBtn) {
+      browseFolderBtn.addEventListener("click", async () => {
+        try {
+          const inp = document.getElementById("sp-batch-folder");
+          const res = await api("/api/studio/pick-file", {
+            method: "POST",
+            body: JSON.stringify({ kind: "folder", initial_dir: inp.value.trim() }),
+          });
+          if (!res.cancelled && res.path) {
+            inp.value = res.path;
+            toast(`Selected folder: ${res.path}`);
+          }
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
     const qBatchBtn = document.getElementById("btn-sp-queue-batch");
     if (qBatchBtn) {
       qBatchBtn.addEventListener("click", async () => {
@@ -817,6 +835,77 @@
       });
     }
     // Health, Cleanup Placeholders, Manual 10+ FB Page Add
+    const ttModeSel = document.getElementById("f-tt-mode");
+    const ttPanel = document.getElementById("tt-direct-panel");
+    if (ttModeSel && ttPanel) {
+      ttModeSel.addEventListener("change", () => {
+        ttPanel.classList.toggle("hidden", ttModeSel.value !== "direct");
+      });
+    }
+    const ttInfoBtn = document.getElementById("btn-tt-creator-info");
+    if (ttInfoBtn) {
+      ttInfoBtn.addEventListener("click", async () => {
+        const st = document.getElementById("tt-creator-status");
+        try {
+          const res = await api("/api/studio/tiktok/creator-info");
+          if (!res.has_publish_scope) {
+            if (st) st.textContent = res.message || "Missing video.publish scope — re-login TikTok once.";
+            toast(res.message || "Re-login TikTok to grant video.publish!", true);
+            return;
+          }
+          const ci = res.creator_info || {};
+          if (st) {
+            st.textContent = `${ci.creator_nickname || res.display_name} · max ${ci.max_video_post_duration_sec || "?"}s`;
+          }
+          const privSel = document.getElementById("f-tt-privacy");
+          if (privSel && Array.isArray(ci.privacy_level_options) && ci.privacy_level_options.length) {
+            clear(privSel);
+            privSel.append(el("option", { value: "" }, "-- Choose privacy --"));
+            for (const opt of ci.privacy_level_options) {
+              privSel.append(el("option", { value: String(opt) }, String(opt)));
+            }
+          }
+          const setDis = (id, dis) => {
+            const c = document.getElementById(id);
+            if (c) {
+              c.disabled = Boolean(dis);
+              if (dis) c.checked = false;
+            }
+          };
+          setDis("f-tt-comment", ci.comment_disabled);
+          setDis("f-tt-duet", ci.duet_disabled);
+          setDis("f-tt-stitch", ci.stitch_disabled);
+          toast("Loaded TikTok creator info!");
+        } catch (err) {
+          if (st) st.textContent = err.message;
+          toast(err.message, true);
+        }
+      });
+    }
+    for (const syncId of ["btn-sync-pages", "btn-sync-pages-fb"]) {
+      const sb = document.getElementById(syncId);
+      if (sb) {
+        sb.addEventListener("click", async () => {
+          const origText = sb.textContent;
+          sb.disabled = true;
+          sb.textContent = "Syncing…";
+          try {
+            const res = await api("/api/studio/accounts/sync-fb-pages", { method: "POST" });
+            if (typeof window.DAVIN_RELOAD_ACCOUNTS === "function") {
+              await window.DAVIN_RELOAD_ACCOUNTS();
+            }
+            await loadAll();
+            const extra = (res.added_names || []).length ? `: ${res.added_names.join(", ")}` : "";
+            toast(`Synced ${res.total_synced} Page(s) — ${res.newly_added} new${extra}!`);
+          } catch (err) {
+            toast(err.message, true);
+          } finally {
+            sb.disabled = false;
+            sb.textContent = origText;
+          }
+        });
+      }
+    }
     const hcBtn = document.getElementById("btn-sp-health-check");
     if (hcBtn) {
       hcBtn.addEventListener("click", async () => {

@@ -302,6 +302,7 @@ async def add_post_from_sidecar(
             not (dry_run or settings.dry_run)
             and platform == Platform.TIKTOK
             and tiktok_mode == TikTokMode.DIRECT
+            and not bool(options_dict.get("direct_consent_accepted"))
         ):
             target_status = JobStatus.PAUSED_USER_ACTION
             pause_reason = PauseReason.TIKTOK_DIRECT_CONSENT.value
@@ -473,9 +474,28 @@ def maybe_move_post_to_posted(
                 shutil.move(str(txt_src), str(txt_dest))
                 moved_captions.append(txt_dest)
 
-        # Also move any explicitly selected .txt caption file (different filename) in same folder.
+        # Also move any explicitly selected .txt caption file (full path or same-folder name).
+        seen_paths: set[str] = {str(txt_src.resolve()).lower()} if txt_src.name else set()
         seen_names = {txt_src.name.lower()} if txt_src.name else set()
         for t in non_skipped:
+            raw_full = t.options.get("caption_path")
+            if isinstance(raw_full, str) and raw_full.strip():
+                extra_full = Path(raw_full.strip())
+                if (
+                    extra_full.suffix.lower() == ".txt"
+                    and extra_full.is_file()
+                    and extra_full.parent.name.lower() != "posted"
+                ):
+                    norm_key = str(extra_full.resolve()).lower()
+                    if norm_key not in seen_paths:
+                        seen_paths.add(norm_key)
+                        seen_names.add(extra_full.name.lower())
+                        cap_dest_dir = extra_full.parent / "Posted"
+                        with contextlib.suppress(OSError):
+                            cap_dest_dir.mkdir(parents=True, exist_ok=True)
+                            extra_dest = _unique_dest_in_dir(cap_dest_dir, extra_full.name)
+                            shutil.move(str(extra_full), str(extra_dest))
+                            moved_captions.append(extra_dest)
             raw_cap = t.options.get("caption_filename")
             if not isinstance(raw_cap, str) or not raw_cap.strip():
                 continue
