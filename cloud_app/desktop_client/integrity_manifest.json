@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "__init__.py": "46bd5d4fa99fc10e19762587c6c688f58230927d27c5db7e0390e49725ed96e8",
+    "__main__.py": "9fb0ad3e3b06ad14cfa1a828208d93bb8707844a8cd1b3975a3f3e5327f4eef4",
+    "app.py": "41bfb51263fdeb1075d54a36c0f1d1fa915d3afd7a7d08c81835bcf17f1dfba8",
+    "broker_client.py": "d3df6d3a88efd882f4c52422c59123be19e8805ef11a0214c234585e8eeb75e5",
+    "direct_upload.py": "41500fe4c4a745bfdab45b0215b7313082e91487995290b08e4192f8853aead6",
+    "integrity.py": "a58f589200a47b5a8e8f58d0da5896d543e825910d805ec0e10d08fca06a4952",
+    "local_queue.py": "dfe69a83c1ee57398a41d8ce2880b42b186dff2f92831a923c8d6db2ee2b351a",
+    "static/app.js": "62fe366405560d3d6440c7fc735dbd40e670b9741d73b11c2a750edfe761f2fa",
+    "static/index.html": "e6b2cf71348e7a1d4368da7ce44d9380554c8c9a4043511737307a8bb1436f14",
+    "static/style.css": "432826b73aec1accda95754149d869deb6b550f6de46f104e00dadd0b75829b9"
+  }
+}

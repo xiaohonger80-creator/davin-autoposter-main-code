@@ -1,0 +1,4 @@
+# Replace with your real HTTPS domain pointing to this server's IP.
+auth.yourdomain.com {
+    reverse_proxy auth-server:8780
+}

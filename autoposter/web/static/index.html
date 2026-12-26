@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAVIN Autoposter Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=15">
+  <link rel="stylesheet" href="/static/studio.css?v=2">
+</head>
+<body>
+  <header class="banner" id="mode-banner" role="status">
+    <span id="mode-banner-text"></span>
+    <button type="button" id="btn-hide-banner" class="banner-close" aria-label="Hide banner">×</button>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-mark" src="/static/logo.svg?v=1" alt="DA" width="38" height="38">
+        <div>
+          <h1 id="brand-title">Autoposter</h1>
+          <p id="brand-subtitle"></p>
+        </div>
+      </div>
+      <nav class="nav" id="main-nav">
+        <button type="button" data-view="overview" class="active"></button>
+        <button type="button" data-view="queue"></button>
+        <button type="button" data-view="new"></button>
+        <button type="button" data-view="fb-batch"></button>
+        <button type="button" data-view="studio"></button>
+        <button type="button" data-view="schedule"></button>
+        <button type="button" data-view="analysis"></button>
+        <button type="button" data-view="accounts"></button>
+        <button type="button" data-view="logs"></button>
+        <button type="button" data-view="settings"></button>
+      </nav>
+      <div class="theme-switch" id="theme-switch" role="group" aria-label="Theme">
+        <button type="button" data-theme-pick="midnight" class="active">🌙 Dark</button>
+        <button type="button" data-theme-pick="emerald">🌿 Mint</button>
+        <button type="button" data-theme-pick="daylight">☀️ Light</button>
+      </div>
+      <div class="lang-switch">
+        <button type="button" id="btn-lang-en">EN</button>
+        <button type="button" id="btn-lang-km">ខ្មែរ</button>
+      </div>
+      <button type="button" id="sidebar-mode-badge" class="mode-badge safe hidden"></button>
+      <div class="profile-chip" id="profile-chip"></div>
+    </aside>
+
+    <main class="content">
+      <div id="toast" class="toast hidden" role="alert"></div>
+
+      <section id="view-overview" class="view">
+        <div class="hero-bar">
+          <div>
+            <h2 class="page-title" data-i18n="overview.title"></h2>
+            <p class="muted" data-i18n="overview.subtitle"></p>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="primary" data-jump="new" data-i18n="nav.new_post"></button>
+            <button type="button" class="secondary" data-jump="fb-batch" data-i18n="nav.fb_pages"></button>
+            <button type="button" class="secondary" data-jump="analysis" data-i18n="nav.analysis"></button>
+          </div>
+        </div>
+        <div id="overview-kpis" class="kpi-grid"></div>
+        <div class="two-col">
+          <div class="card">
+            <h3 data-i18n="overview.platforms_title"></h3>
+            <div id="overview-platforms"></div>
+          </div>
+          <div class="card">
+            <h3 data-i18n="overview.trend_title"></h3>
+            <div id="overview-trend" class="bar-chart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h3 data-i18n="overview.recent_title"></h3>
+            <button type="button" id="btn-refresh-overview" class="secondary" data-i18n="work.refresh"></button>
+          </div>
+          <div id="overview-recent" class="logs-box"></div>
+        </div>
+      </section>
+
+      <section id="view-queue" class="view hidden">
+        <div class="card">
+          <div class="row-between">
+            <h2 data-i18n="work.title"></h2>
+            <button type="button" id="btn-refresh-queue" class="secondary" data-i18n="work.refresh"></button>
+          </div>
+          <div id="work-summary" class="stats-grid"></div>
+        </div>
+        <div class="card action-card" id="action-needed-wrap">
+          <h2 id="h-action-needed"></h2>
+          <div id="action-needed-list"></div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h2 id="h-all-posts"></h2>
+            <div class="btn-row">
+              <button type="button" id="btn-queue-pause-pill" class="pause-pill">▶ Queue Active</button>
+              <button type="button" id="btn-clear-skipped" class="secondary danger-outline" data-i18n="queue.clear_skipped"></button>
+            </div>
+          </div>
+          <div class="queue-toolbar">
+            <input id="q-search" type="text" placeholder="Search title / Page / path…">
+            <select id="q-platform">
+              <option value="all">All platforms</option>
+              <option value="youtube">YouTube</option>
+              <option value="facebook">Facebook</option>
+              <option value="tiktok">TikTok</option>
+            </select>
+            <label class="inline-check">
+              <input id="q-show-archived" type="checkbox">
+              <span class="meta-line">Show archived</span>
+            </label>
+          </div>
+          <div id="queue-list"></div>
+        </div>
+      </section>
+
+      <section id="view-new" class="view hidden">
+        <div class="card">
+          <h2 id="h-new-post"></h2>
+          <form id="new-post-form" class="form-grid">
+            <label class="full">
+              <span data-i18n="new.video_path"></span>
+              <input id="f-video-path" type="text" placeholder="E:\videos\រឿង ភាគ ១ 🌾.mp4">
+            </label>
+            <label class="full">
+              <span data-i18n="new.upload_file"></span>
+              <input id="f-upload-file" type="file" accept="video/*">
+            </label>
+            <label class="full">
+              <span data-i18n="new.thumbnail_path"></span>
+              <input id="f-thumb-path" type="text">
+            </label>
+            <label class="full">
+              <span data-i18n="new.title"></span>
+              <input id="f-title" type="text" required>
+            </label>
+            <label class="full">
+              <div class="field-head">
+                <span data-i18n="new.description"></span>
+                <button type="button" class="txt-btn" data-txt-target="f-desc" data-i18n="new.load_txt"></button>
+              </div>
+              <textarea id="f-desc" rows="3"></textarea>
+            </label>
+            <label>
+              <span data-i18n="new.hashtags"></span>
+              <input id="f-hashtags" type="text" placeholder="ខ្មែរ, animation">
+            </label>
+            <label>
+              <span data-i18n="new.privacy"></span>
+              <select id="f-privacy">
+                <option value="private">private</option>
+                <option value="draft">draft</option>
+                <option value="unlisted">unlisted</option>
+                <option value="public">public</option>
+              </select>
+            </label>
+            <label>
+              <div class="field-head">
+                <span data-i18n="new.scheduled_at"></span>
+                <button type="button" id="btn-new-next-slot" class="txt-btn">Next Slot</button>
+              </div>
+              <input id="f-scheduled" type="datetime-local">
+            </label>
+            <div class="full btn-row">
+              <button type="button" id="btn-new-ai-suggest" class="secondary">✨ AI Suggest Caption</button>
+              <span id="new-fb-groups" class="btn-row"></span>
+            </div>
+            <label class="inline-check">
+              <input id="f-ai" type="checkbox">
+              <span data-i18n="new.ai_generated"></span>
+            </label>
+
+            <fieldset class="full">
+              <legend data-i18n="new.targets"></legend>
+              <div class="target-box">
+                <label class="inline-check">
+                  <input id="t-yt" type="checkbox" checked>
+                  <span>YouTube</span>
+                </label>
+                <div class="target-fields">
+                  <label>
+                    <span data-i18n="new.yt_account"></span>
+                    <select id="f-yt-account"></select>
+                  </label>
+                  <label>
+                    <span data-i18n="new.made_for_kids"></span>
+                    <select id="f-yt-kids">
+                      <option value="">--</option>
+                      <option value="false" data-i18n="new.made_for_kids_no"></option>
+                      <option value="true" data-i18n="new.made_for_kids_yes"></option>
+                    </select>
+                  </label>
+                  <label>
+                    <span data-i18n="new.yt_title"></span>
+                    <input id="f-yt-title" type="text">
+                    <small id="c-yt-title" class="counter"></small>
+                  </label>
+                  <label class="full">
+                    <div class="field-head">
+                      <span data-i18n="new.yt_desc"></span>
+                      <button type="button" class="txt-btn" data-txt-target="f-yt-desc" data-i18n="new.load_txt"></button>
+                    </div>
+                    <textarea id="f-yt-desc" rows="2"></textarea>
+                    <small id="c-yt-desc" class="counter"></small>
+                  </label>
+                </div>
+              </div>
+
+              <div class="target-box">
+                <label class="inline-check">
+                  <input id="t-fb" type="checkbox" checked>
+                  <span>Facebook Page</span>
+                </label>
+                <div class="target-fields">
+                  <label>
+                    <span data-i18n="new.fb_mode"></span>
+                    <select id="f-fb-mode">
+                      <option value="reel">reel</option>
+                      <option value="video">video</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span data-i18n="new.fb_comment"></span>
+                    <input id="f-fb-comment" type="text">
+                  </label>
+                  <div class="full">
+                    <div class="toolbar" style="margin: 8px 0">
+                      <span class="meta-line" data-i18n="new.fb_pages_label"></span>
+                      <span id="new-fb-count" class="pill queued"></span>
+                      <button type="button" id="btn-new-fb-all" class="secondary" data-i18n="fb.select_all"></button>
+                      <button type="button" id="btn-new-fb-none" class="secondary" data-i18n="fb.clear_all"></button>
+                    </div>
+                    <div id="f-fb-pages-list"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="target-box">
+                <label class="inline-check">
+                  <input id="t-tt" type="checkbox" checked>
+                  <span>TikTok (Draft inbox)</span>
+                </label>
+                <div class="target-fields">
+                  <label>
+                    <span data-i18n="new.tt_account"></span>
+                    <select id="f-tt-account"></select>
+                  </label>
+                  <label class="full">
+                    <div class="field-head">
+                      <span data-i18n="new.tt_caption"></span>
+                      <button type="button" class="txt-btn" data-txt-target="f-tt-caption" data-i18n="new.load_txt"></button>
+                    </div>
+                    <textarea id="f-tt-caption" rows="2"></textarea>
+                    <small id="c-tt-caption" class="counter"></small>
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="full btn-row">
+              <button type="button" id="btn-preview" class="secondary"></button>
+              <button type="submit" id="btn-submit" class="primary"></button>
+            </div>
+          </form>
+          <pre id="preview-output" class="preview hidden"></pre>
+        </div>
+      </section>
+
+      <section id="view-fb-batch" class="view hidden">
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h2 data-i18n="fb.batch_title"></h2>
+              <p class="muted" data-i18n="fb.batch_subtitle"></p>
+            </div>
+            <span id="fb-selected-pill" class="pill queued"></span>
+          </div>
+          <p class="note-box" data-i18n="accounts.dev_mode_note"></p>
+          <div class="toolbar">
+            <input id="fb-search" type="text" placeholder="Search Facebook Pages…">
+            <button type="button" id="btn-fb-select-all" class="secondary" data-i18n="fb.select_all"></button>
+            <button type="button" id="btn-fb-clear-all" class="secondary" data-i18n="fb.clear_all"></button>
+          </div>
+          <form id="fb-batch-form">
+            <div id="fb-batch-pages"></div>
+            <div class="sticky-submit">
+              <button type="submit" id="btn-fb-batch-submit" class="primary" data-i18n="fb.batch_submit"></button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="view-studio" class="view hidden">
+        <div class="hero-bar">
+          <div>
+            <h2 class="page-title">Studio Pro (All-in-One Creator Tools)</h2>
+            <p class="muted">Batch Import, Posting Slots, 10+/100+ FB Page Groups, Templates, FFmpeg Media Prep, AI, Quotas, Health &amp; Backups.</p>
+          </div>
+        </div>
+        <div class="studio-tabs" id="studio-tabs">
+          <button type="button" data-tab="batch" class="active">Batch &amp; Slots</button>
+          <button type="button" data-tab="groups">Groups &amp; Templates</button>
+          <button type="button" data-tab="media">Media Prep</button>
+          <button type="button" data-tab="ai">AI &amp; Reports</button>
+          <button type="button" data-tab="health">10+ Pages &amp; Health</button>
+          <button type="button" data-tab="control">Control &amp; Backups</button>
+        </div>
+
+        <div class="studio-panel" data-panel="batch">
+          <div class="card">
+            <h3>Batch Folder Import (#9)</h3>
+            <p class="muted">Point to a folder with video.mp4 + matching video.txt (+ optional .jpg/.png cover).</p>
+            <div class="form-grid">
+              <label class="full"><span>Folder path</span><input id="sp-batch-folder" type="text" placeholder="E:\videos\season1"></label>
+              <label><span>Privacy</span><select id="sp-batch-privacy"><option value="private">private / draft</option><option value="public">public</option></select></label>
+              <label class="inline-check"><input id="sp-batch-yt" type="checkbox"><span>YouTube</span></label>
+              <label class="inline-check"><input id="sp-batch-tt" type="checkbox"><span>TikTok (inbox)</span></label>
+              <label class="inline-check"><input id="sp-batch-spintax" type="checkbox" checked><span>Expand Spintax per Page</span></label>
+              <label class="inline-check"><input id="sp-batch-autoslot" type="checkbox" checked><span>Auto-assign Posting Slots</span></label>
+              <div class="full"><span class="meta-line">Target Facebook Pages (supports 10+ / 100+):</span><div id="sp-batch-fb-pages" class="studio-checks"></div></div>
+              <div class="full btn-row">
+                <button type="button" id="btn-sp-scan" class="secondary">Scan Folder</button>
+                <button type="button" id="btn-sp-queue-batch" class="primary">Queue All Videos</button>
+              </div>
+            </div>
+            <div id="sp-batch-items" class="studio-list"></div>
+          </div>
+          <div class="card">
+            <h3>Daily Posting Slots (#10)</h3>
+            <div class="form-grid">
+              <label><span>Label</span><input id="sp-slot-label" type="text" placeholder="Prime Time"></label>
+              <label><span>Time (HH:MM)</span><input id="sp-slot-time" type="text" placeholder="19:30"></label>
+              <label class="full"><span>Days (0=Mon..6=Sun)</span><input id="sp-slot-days" type="text" value="0,1,2,3,4,5,6"></label>
+              <div class="full"><button type="button" id="btn-sp-add-slot" class="primary">Add Slot</button></div>
+            </div>
+            <div id="sp-slots-list" class="studio-list"></div>
+          </div>
+          <div class="card">
+            <h3>Spintax / Hook Variation Tester (#15)</h3>
+            <textarea id="sp-spin-input" rows="2">{សួស្ដី|ជម្រាបសួរ|មើលរឿងនេះ!} {កុំភ្លេច Follow|ចុច Like ផង}</textarea>
+            <div class="btn-row" style="margin-top:8px"><button type="button" id="btn-sp-spin-preview" class="secondary">Preview 3 Variations</button></div>
+            <div id="sp-spin-out" class="studio-list"></div>
+          </div>
+        </div>
+
+        <div class="studio-panel hidden" data-panel="groups">
+          <div class="card">
+            <h3>Page Groups / Bundles (#22 — for 10+ / 100+ Pages!)</h3>
+            <div class="form-grid">
+              <label class="full"><span>Group name</span><input id="sp-group-name" type="text" placeholder="Education Bundle"></label>
+              <div class="full"><div id="sp-group-pages" class="studio-checks"></div></div>
+              <div class="full"><button type="button" id="btn-sp-save-group" class="primary">Save Group</button></div>
+            </div>
+            <div id="sp-groups-list" class="studio-list"></div>
+          </div>
+          <div class="card">
+            <h3>Page Templates + Watermark + Outro Bumper (#2, #19, #25)</h3>
+            <div class="form-grid">
+              <label><span>Facebook Page</span><select id="sp-tpl-account"></select></label>
+              <label><span>Watermark Corner</span><select id="sp-tpl-wm-corner"><option value="bottom_right">bottom_right</option><option value="bottom_left">bottom_left</option><option value="top_right">top_right</option><option value="top_left">top_left</option></select></label>
+              <label class="full"><span>Default CTA</span><input id="sp-tpl-cta" type="text"></label>
+              <label class="full"><span>Default Hashtags (comma separated)</span><input id="sp-tpl-tags" type="text" placeholder="PageTwenty4, KhmerReels"></label>
+              <label class="full"><span>Default First Comment</span><input id="sp-tpl-comment" type="text"></label>
+              <label><span>Watermark PNG path (optional)</span><input id="sp-tpl-wm" type="text" placeholder="E:\brands\logo.png"></label>
+              <label><span>Outro MP4 path (optional)</span><input id="sp-tpl-outro" type="text" placeholder="E:\brands\outro.mp4"></label>
+              <div class="full"><button type="button" id="btn-sp-save-tpl" class="primary">Save Template</button></div>
+            </div>
+            <div id="sp-templates-list" class="studio-list"></div>
+          </div>
+          <div class="card">
+            <h3>Comment Templates &amp; Delayed Comments (#27)</h3>
+            <div class="form-grid">
+              <label><span>Template name</span><input id="sp-ctpl-name" type="text" placeholder="Telegram CTA"></label>
+              <label><span>Template body</span><input id="sp-ctpl-body" type="text"></label>
+              <div class="full"><button type="button" id="btn-sp-save-ctpl" class="secondary">Save Comment Template</button></div>
+            </div>
+            <div id="sp-ctpl-list" class="studio-list"></div>
+            <div class="form-grid" style="margin-top:12px">
+              <label><span>Facebook Page</span><select id="sp-dc-account"></select></label>
+              <label><span>FB Post / Video ID</span><input id="sp-dc-postid" type="text" placeholder="1537171568303511"></label>
+              <label class="full"><span>Delayed comment text</span><input id="sp-dc-text" type="text"></label>
+              <label><span>Delay (minutes from now)</span><input id="sp-dc-mins" type="text" value="15"></label>
+              <div class="full"><button type="button" id="btn-sp-sched-dc" class="primary">Schedule Delayed Comment</button></div>
+            </div>
+            <div id="sp-dc-list" class="studio-list"></div>
+          </div>
+        </div>
+
+        <div class="studio-panel hidden" data-panel="media">
+          <div class="card">
+            <h3>Preview, Pre-flight Check, Frame Picker &amp; Smart Compress (#11, #12, #13, #19, #25)</h3>
+            <div class="form-grid">
+              <label class="full"><span>Local video path</span><input id="sp-media-path" type="text" placeholder="E:\videos\clip.mp4"></label>
+              <label><span>Frame timestamp (seconds)</span><input id="sp-frame-sec" type="text" value="1.5"></label>
+              <label><span>Optimize max height</span><select id="sp-opt-height"><option value="1080">1080p</option><option value="720">720p</option></select></label>
+              <label><span>CRF quality (18 best - 28 smallest)</span><input id="sp-opt-crf" type="text" value="23"></label>
+              <label><span>Apply Page branding (WM + Outro)</span><select id="sp-opt-account"></select></label>
+              <div class="full btn-row">
+                <button type="button" id="btn-sp-preflight" class="secondary">Preview &amp; Check</button>
+                <button type="button" id="btn-sp-extract-frame" class="secondary">Grab Thumbnail Frame</button>
+                <button type="button" id="btn-sp-optimize" class="primary">Smart Compress (+faststart)</button>
+              </div>
+            </div>
+            <div id="sp-media-badges" class="btn-row" style="margin-top:10px"></div>
+            <p id="sp-opt-out" class="meta-line"></p>
+            <video id="sp-video-preview" class="preview-video hidden" controls></video>
+            <img id="sp-thumb-preview" class="thumb-preview hidden" alt="Grabbed thumbnail">
+          </div>
+        </div>
+
+        <div class="studio-panel hidden" data-panel="ai">
+          <div class="card">
+            <h3>Quotas &amp; Upload Speed Meter (#17)</h3>
+            <div id="sp-quota-stats" class="studio-mini-grid"></div>
+          </div>
+          <div class="card">
+            <h3>AI Khmer Caption Helper (#23)</h3>
+            <div class="form-grid">
+              <label><span>Provider</span><select id="sp-ai-provider"><option value="offline">offline (built-in Khmer template)</option><option value="gemini">gemini</option><option value="openai">openai</option><option value="ollama">ollama (local)</option></select></label>
+              <label><span>Model (optional)</span><input id="sp-ai-model" type="text" placeholder="gemini-2.0-flash / gpt-4o-mini"></label>
+              <label><span>Custom Endpoint (optional)</span><input id="sp-ai-endpoint" type="text" placeholder="127.0.0.1:11434"></label>
+              <label><span>API Key (write-only)</span><input id="sp-ai-key" type="password" autocomplete="off"></label>
+              <div class="full"><p id="sp-ai-key-status" class="meta-line"></p><button type="button" id="btn-sp-ai-save" class="secondary">Save AI Config</button></div>
+              <label class="full"><span>Topic to generate</span><input id="sp-ai-topic" type="text" placeholder="អាថ៌កំបាំងបឹងផ្កាឈូក"></label>
+              <div class="full"><button type="button" id="btn-sp-ai-try" class="primary">✨ Generate Khmer Pack</button></div>
+            </div>
+            <pre id="sp-ai-out" class="preview"></pre>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <h3>Snapshots &amp; Top Published Videos (#20, #24)</h3>
+              <div class="btn-row">
+                <button type="button" id="btn-sp-snapshot" class="secondary">Save Snapshot Now</button>
+                <a class="open-link" href="/api/studio/export/csv">Download CSV / Excel</a>
+              </div>
+            </div>
+            <div id="sp-top-videos" class="studio-list"></div>
+          </div>
+        </div>
+
+        <div class="studio-panel hidden" data-panel="health">
+          <div class="card">
+            <div class="row-between">
+              <h3>Token &amp; Page Health Monitor (#26)</h3>
+              <div class="btn-row">
+                <button type="button" id="btn-sp-clean-ph" class="secondary">Remove Unused Placeholders</button>
+                <button type="button" id="btn-sp-health-check" class="primary">Check All Tokens Now</button>
+              </div>
+            </div>
+            <div id="sp-health-list" class="studio-list"></div>
+          </div>
+          <div class="card">
+            <h3>Add Extra Facebook Page Directly (10+ / 100+ Pages!)</h3>
+            <p class="muted">Zero cap on Pages — paginated OAuth auto-imports up to hundreds, or attach any individual Page here directly.</p>
+            <div class="form-grid">
+              <label><span>Page ID</span><input id="sp-mp-id" type="text" placeholder="1445378301984521"></label>
+              <label><span>Page Name</span><input id="sp-mp-name" type="text" placeholder="My New Page"></label>
+              <label class="full"><span>Page Access Token</span><input id="sp-mp-tok" type="password" placeholder="EAA..." autocomplete="off"></label>
+              <div class="full"><button type="button" id="btn-sp-add-fb-page" class="primary">Validate &amp; Add Page</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Live Mode Facebook Re-login Helper (#7 — Cloudflare HTTPS)</h3>
+            <p id="sp-live-fb-info" class="meta-line"></p>
+            <p class="muted">Run <code>scripts\auth_fb_live.bat</code> when you need a free temporary HTTPS redirect URI for adding new Facebook accounts while Meta App is in Live Mode.</p>
+          </div>
+        </div>
+
+        <div class="studio-panel hidden" data-panel="control">
+          <div class="card">
+            <h3>Telegram Bot Message Alerts (#6)</h3>
+            <p class="muted">1. Open Telegram &rarr; message <strong>@BotFather</strong> &rarr; send <code>/newbot</code> &rarr; copy Bot Token. 2. Open your new bot &rarr; click <strong>Start</strong> (or send <code>hi</code>). 3. Paste token below &rarr; click <strong>Auto-Detect Chat ID</strong> &rarr; <strong>Save Telegram</strong>.</p>
+            <div class="form-grid">
+              <label><span>Bot Token (write-only)</span><input id="sp-tg-token" type="password" placeholder="123456:ABC..." autocomplete="off"></label>
+              <label><span>Chat ID</span><input id="sp-tg-chat" type="text" placeholder="123456789"></label>
+              <div class="full"><p id="sp-tg-status" class="meta-line"></p></div>
+              <div class="full btn-row">
+                <button type="button" id="btn-sp-tg-detect" class="secondary">Auto-Detect Chat ID</button>
+                <button type="button" id="btn-sp-tg-save" class="primary">Save Telegram Bot</button>
+                <button type="button" id="btn-sp-notify-test" class="secondary">Send Test Alert</button>
+              </div>
+            </div>
+            <div id="sp-tg-chats" class="studio-list"></div>
+          </div>
+          <div class="card">
+            <h3>Runtime Controls: Pause, Speed Cap, Night Mode &amp; Safety (#4, #21, #28)</h3>
+            <div class="form-grid">
+              <label class="inline-check"><input id="sp-rt-pause" type="checkbox"><span>Pause Upload Queue</span></label>
+              <label class="inline-check"><input id="sp-rt-confirm-pub" type="checkbox"><span>Confirm dialog before Public posts</span></label>
+              <label class="inline-check"><input id="sp-rt-night" type="checkbox"><span>Night Upload Only mode</span></label>
+              <label class="inline-check"><input id="sp-rt-daily-bk" type="checkbox"><span>Auto daily SQLite backup (keeps 7)</span></label>
+              <label class="inline-check"><input id="sp-rt-auto-clean" type="checkbox"><span>Auto-clean data/uploads/Posted/ copies</span></label>
+              <label class="inline-check"><input id="sp-rt-hide-ph" type="checkbox"><span>Hide disconnected placeholders</span></label>
+              <label><span>Upload speed limit (MiB/s, 0=unlimited)</span><input id="sp-rt-limit" type="text" value="0"></label>
+              <label><span>Stagger delay (minutes)</span><input id="sp-rt-stagger" type="text" value="0"></label>
+              <label><span>Night window start (HH:MM)</span><input id="sp-rt-nstart" type="text" value="23:00"></label>
+              <label><span>Night window end (HH:MM)</span><input id="sp-rt-nend" type="text" value="06:00"></label>
+              <label><span>Posted/ retention days</span><input id="sp-rt-retention" type="text" value="30"></label>
+              <div class="full btn-row">
+                <button type="button" id="btn-sp-rt-save" class="primary">Save Runtime Controls</button>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <h3>Storage Cleanup (#21 — data/uploads/Posted/ only)</h3>
+              <button type="button" id="btn-sp-cleanup-posted" class="secondary danger-outline">Clean Old Posted/ Copies</button>
+            </div>
+            <p id="sp-storage-info" class="meta-line"></p>
+          </div>
+          <div class="card">
+            <h3>Backups &amp; 1-Click Restore (#18)</h3>
+            <p class="muted">System Tray launcher: run <code>.venv\Scripts\python.exe scripts\run_tray.py</code> to control Open / Pause / Exit near the Windows clock.</p>
+            <div id="sp-backups-list" class="studio-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-schedule" class="view hidden">
+        <div class="card">
+          <div class="row-between">
+            <h2 id="h-schedule"></h2>
+            <div class="btn-row">
+              <button type="button" id="btn-sched-month" class="secondary"></button>
+              <button type="button" id="btn-sched-list" class="secondary"></button>
+            </div>
+          </div>
+          <div id="schedule-container"></div>
+        </div>
+      </section>
+
+      <section id="view-analysis" class="view hidden">
+        <div class="hero-bar">
+          <div>
+            <h2 class="page-title" data-i18n="analysis.title"></h2>
+            <p class="muted" data-i18n="analysis.subtitle"></p>
+            <p class="meta-line" id="analysis-synced-at"></p>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="btn-export-csv" class="secondary">Export CSV (Excel)</button>
+            <button type="button" id="btn-sync-live" class="primary" data-i18n="analysis.sync_live"></button>
+          </div>
+        </div>
+        <div class="filter-pills" id="analysis-filter">
+          <button type="button" data-plat="all" class="active" data-i18n="analysis.all_platforms"></button>
+          <button type="button" data-plat="youtube">YouTube</button>
+          <button type="button" data-plat="facebook">Facebook Pages</button>
+          <button type="button" data-plat="tiktok">TikTok</button>
+        </div>
+        <div id="analysis-accounts" class="analysis-grid"></div>
+      </section>
+
+      <section id="view-accounts" class="view hidden">
+        <div class="card">
+          <h2 data-i18n="accounts.connect_title"></h2>
+          <p class="muted" data-i18n="accounts.connect_hint"></p>
+          <div class="btn-row" style="margin-top: 10px">
+            <button type="button" id="btn-login-yt" class="primary" data-i18n="accounts.login_yt"></button>
+            <button type="button" id="btn-login-fb" class="primary" data-i18n="accounts.login_fb"></button>
+            <button type="button" id="btn-login-tt" class="primary" data-i18n="accounts.login_tt"></button>
+          </div>
+          <div id="oauth-link-box" class="hidden" style="margin-top: 12px">
+            <input id="oauth-link-input" type="text" readonly>
+            <div class="btn-row" style="margin-top: 8px">
+              <a id="oauth-link-open" class="open-link" target="_blank" rel="noopener noreferrer" data-i18n="accounts.open_login"></a>
+              <button type="button" id="btn-copy-oauth" class="secondary" data-i18n="accounts.copy_login"></button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 id="h-accounts"></h2>
+          <p class="note-box" data-i18n="accounts.dev_mode_note"></p>
+          <div id="accounts-list" class="account-grid"></div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="accounts.import_fb"></h3>
+          <form id="fb-import-form" class="form-grid">
+            <label class="full">
+              <input id="f-fb-token" type="password" placeholder="EAA..." autocomplete="off">
+            </label>
+            <div class="full">
+              <button type="submit" class="primary" data-i18n="accounts.import_btn"></button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="view-logs" class="view hidden">
+        <div class="card">
+          <div class="row-between">
+            <h2 id="h-logs"></h2>
+            <button type="button" id="btn-refresh-logs" class="secondary"></button>
+          </div>
+          <div id="logs-list" class="logs-box"></div>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view hidden">
+        <div class="card">
+          <h2 id="h-settings"></h2>
+          <form id="settings-form" class="form-grid">
+            <label>
+              <span data-i18n="settings.language"></span>
+              <select id="s-lang">
+                <option value="en">English</option>
+                <option value="km">ខ្មែរ</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="settings.missed_policy"></span>
+              <select id="s-missed">
+                <option value="require_manual_confirm">require_manual_confirm</option>
+                <option value="skip">skip</option>
+                <option value="post_with_delay_stagger">post_with_delay_stagger</option>
+              </select>
+            </label>
+            <label class="full inline-check">
+              <input id="s-move-posted" type="checkbox">
+              <span data-i18n="settings.move_posted"></span>
+            </label>
+            <label class="full inline-check">
+              <input id="s-prod" type="checkbox">
+              <span data-i18n="settings.production_mode"></span>
+            </label>
+            <label class="full" id="s-prod-confirm-wrap">
+              <span data-i18n="settings.production_confirm"></span>
+              <input id="s-prod-confirm" type="text" autocomplete="off">
+            </label>
+            <div class="full btn-row">
+              <button type="submit" class="primary" data-i18n="settings.save"></button>
+              <button type="button" id="btn-backup" class="secondary" data-i18n="settings.backup_now"></button>
+            </div>
+          </form>
+          <p id="settings-profile" class="muted"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js?v=16"></script>
+  <script src="/static/studio.js?v=3"></script>
+</body>
+</html>

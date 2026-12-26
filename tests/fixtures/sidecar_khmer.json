@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "title": "រឿងនិទានខ្មែរ ភាគ ១ 🌾",
+  "description": "ដំណើររឿងខ្លីសម្រាប់គ្រួសារ",
+  "hashtags": ["ខ្មែរ", "animation"],
+  "privacy": "private",
+  "ai_generated": true,
+  "scheduled_at": "2027-01-05T19:00:00+07:00",
+  "thumbnail": "រឿង ភាគ ១.jpg",
+  "targets": {
+    "youtube": { "made_for_kids": false, "tags": ["khmer", "animation"] },
+    "facebook": { "mode": "reel", "first_comment": "អរគុណសម្រាប់ការទស្សនា ❤️" },
+    "tiktok": { "mode": "draft", "caption": "ភាគ ១ 🌾 #ខ្មែរ" }
+  }
+}

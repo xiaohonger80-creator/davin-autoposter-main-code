@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="km">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAVIN Autoposter — Auth Hub &amp; Admin</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="/static/logo.svg?v=1" alt="DA" width="30" height="30">
+      <strong>DAVIN Autoposter Cloud Auth</strong>
+      <span class="badge" id="server-status">...</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="btn-lang-km" class="ghost">ខ្មែរ</button>
+      <button type="button" id="btn-lang-en" class="ghost">EN</button>
+      <button type="button" id="btn-logout" class="ghost hidden">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden" role="alert"></div>
+
+    <section id="view-auth" class="card narrow">
+      <h1 id="auth-title"></h1>
+      <p class="muted" id="auth-subtitle"></p>
+      <div class="tabs">
+        <button type="button" id="tab-login" class="active"></button>
+        <button type="button" id="tab-register"></button>
+      </div>
+      <form id="auth-form" class="stack">
+        <label id="wrap-display-name" class="hidden">
+          <span id="lbl-name"></span>
+          <input id="f-name" type="text" autocomplete="name">
+        </label>
+        <label>
+          <span id="lbl-email"></span>
+          <input id="f-email" type="email" required autocomplete="email">
+        </label>
+        <label>
+          <span id="lbl-password"></span>
+          <input id="f-password" type="password" required minlength="8" autocomplete="current-password">
+        </label>
+        <button type="submit" class="primary" id="btn-auth-submit"></button>
+      </form>
+      <p id="google-signin-note" class="note hidden"></p>
+    </section>
+
+    <section id="view-portal" class="hidden">
+      <div class="tabs">
+        <button type="button" id="nav-my-accounts" class="active"></button>
+        <button type="button" id="nav-admin" class="hidden"></button>
+      </div>
+
+      <div id="panel-my-accounts">
+        <div class="card">
+          <h2 id="h-connect"></h2>
+          <p class="muted" id="p-connect-desc"></p>
+          <div class="btn-row">
+            <button type="button" id="btn-conn-yt" class="primary">Connect YouTube</button>
+            <button type="button" id="btn-conn-fb" class="primary">Connect Facebook</button>
+            <button type="button" id="btn-conn-tt" class="primary">Connect TikTok</button>
+            <button type="button" id="btn-refresh-fb" class="secondary"></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 id="h-connected-accounts"></h2>
+          <div id="accounts-list"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="h-fb-pages"></h2>
+          <div id="fb-pages-list"></div>
+        </div>
+      </div>
+
+      <div id="panel-admin" class="hidden">
+        <div class="stats-grid" id="admin-stats"></div>
+
+        <div class="card">
+          <h2 id="h-admin-portals"></h2>
+          <div id="admin-portals" class="btn-row"></div>
+          <pre id="admin-redirects" class="code-box"></pre>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h2 id="h-admin-users"></h2>
+            <button type="button" id="btn-admin-refresh" class="secondary"></button>
+          </div>
+          <div id="admin-users-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h2 id="h-admin-onboarding"></h2>
+            <button type="button" id="btn-sync-meta-roles" class="secondary"></button>
+          </div>
+          <form id="onboarding-form" class="form-grid">
+            <input id="ob-email" type="email" placeholder="user@example.com" required>
+            <select id="ob-platform">
+              <option value="facebook">Facebook</option>
+              <option value="tiktok">TikTok</option>
+              <option value="youtube">YouTube</option>
+            </select>
+            <input id="ob-handle" type="text" placeholder="FB/TikTok handle or ID">
+            <input id="ob-note" type="text" placeholder="Note">
+            <button type="submit" class="primary" id="btn-ob-add"></button>
+          </form>
+          <div id="meta-roles-box" class="note hidden"></div>
+          <div id="onboarding-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <h2 id="h-admin-activity">Security &amp; User Activity Monitor</h2>
+            <select id="activity-filter">
+              <option value="">All</option>
+              <option value="security">Security</option>
+              <option value="file_integrity">File Integrity / Tamper</option>
+              <option value="ui_click">User Clicks</option>
+              <option value="job">Jobs</option>
+            </select>
+          </div>
+          <div id="activity-alerts" class="stats-grid"></div>
+          <div id="activity-list" class="logs-box"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="h-admin-audit"></h2>
+          <div id="audit-list" class="logs-box"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

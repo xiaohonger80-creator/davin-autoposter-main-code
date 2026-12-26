@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Data Deletion — DAVIN Autoposter</title>
+  <style>
+    body { margin: 0; font-family: system-ui, "Noto Sans Khmer", sans-serif; line-height: 1.7; background: #0f172a; color: #f1f5f9; }
+    main { max-width: 780px; margin: 40px auto; padding: 32px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; }
+    h2 { color: #38bdf8; font-size: 19px; margin-top: 26px; }
+    a { color: #38bdf8; }
+    p, li { color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>User Data Deletion Instructions</h1>
+    <p>DAVIN Autoposter provides three ways to permanently delete your connected account data and encrypted OAuth tokens:</p>
+    <h2>Option 1: Inside the DAVIN Autoposter Portal</h2>
+    <ol>
+      <li>Sign in to the DAVIN Autoposter Auth Portal.</li>
+      <li>Click <strong>Disconnect</strong> beside any connected YouTube, Facebook, or TikTok account to delete its tokens and synced Page list immediately.</li>
+      <li>Or call <code>POST /api/me/delete</code> (account deletion) to permanently erase your user account, sessions, connected accounts, and Facebook Pages.</li>
+    </ol>
+    <h2>Option 2: Directly From Facebook / Google / TikTok</h2>
+    <ul>
+      <li><strong>Facebook:</strong> Settings &amp; Privacy &rarr; Settings &rarr; Business Integrations &rarr; Remove <em>DAVIN Autoposter</em>. Our server also processes automated signed deletion callbacks at <code>https://auth.yourdomain.com/api/meta/data-deletion</code>.</li>
+      <li><strong>Google:</strong> <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a></li>
+      <li><strong>TikTok:</strong> Settings &amp; Privacy &rarr; Security &amp; Permissions &rarr; Apps and services</li>
+    </ul>
+    <h2>Option 3: Email Request</h2>
+    <p>Send a deletion request from your registered email to <a href="mailto:xiaohonger80@gmail.com">xiaohonger80@gmail.com</a>. Requests are processed within 72 hours.</p>
+  </main>
+</body>
+</html>

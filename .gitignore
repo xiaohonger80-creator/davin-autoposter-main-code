@@ -1,0 +1,26 @@
+# Secrets and local configuration
+.env
+.env.server
+client_secret*.json
+
+# Runtime state (never commit databases, tokens, logs, or media)
+data/
+data_cloud/
+data_desktop/
+inbox/
+bin/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Python & tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/

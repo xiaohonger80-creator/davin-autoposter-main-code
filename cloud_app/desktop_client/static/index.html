@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="km">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAVIN Autoposter Studio — User Edition</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=4">
+</head>
+<body>
+  <div id="view-login" class="login-shell">
+    <div class="card login-card">
+      <div class="brand center">
+        <img class="brand-mark" src="/static/logo.svg?v=1" alt="DA" width="38" height="38">
+        <div>
+          <h1>DAVIN Autoposter</h1>
+          <p class="muted">Creator Studio · Upload ផ្ទាល់ពីកុំព្យូទ័រអ្នក</p>
+        </div>
+      </div>
+      <div id="toast-login" class="toast hidden" role="alert"></div>
+      <div class="tabs">
+        <button type="button" id="tab-login" class="active">Login</button>
+        <button type="button" id="tab-register">Register</button>
+      </div>
+      <form id="login-form" class="stack">
+        <label id="wrap-server" class="hidden">
+          <span>Service URL</span>
+          <input id="f-server" type="url" value="http://127.0.0.1:8780">
+        </label>
+        <label id="wrap-name" class="hidden">
+          <span>Display name</span>
+          <input id="f-name" type="text">
+        </label>
+        <label>
+          <span>Email</span>
+          <input id="f-email" type="email" required>
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="f-password" type="password" minlength="8" required>
+        </label>
+        <button type="submit" class="primary">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="view-app" class="shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-mark" src="/static/logo.svg?v=1" alt="DA" width="38" height="38">
+        <div>
+          <h1>DAVIN Studio</h1>
+          <p class="muted">User Mode</p>
+        </div>
+      </div>
+      <nav class="nav">
+        <button type="button" data-tab="overview" class="active">Works Overview</button>
+        <button type="button" data-tab="accounts">Accounts</button>
+        <button type="button" data-tab="schedule">Post Schedule</button>
+        <button type="button" data-tab="fb-batch">FB Pages (1/page)</button>
+        <button type="button" data-tab="youtube">YouTube</button>
+        <button type="button" data-tab="tiktok">TikTok Direct Post</button>
+        <button type="button" data-tab="analysis">Analysis</button>
+        <button type="button" data-tab="work">Work Processing</button>
+      </nav>
+      <div class="lang-switch">
+        <button type="button" id="btn-km">ខ្មែរ</button>
+        <button type="button" id="btn-en">EN</button>
+      </div>
+      <button type="button" id="btn-logout" class="secondary">Logout</button>
+    </aside>
+
+    <main class="content">
+      <div id="toast" class="toast hidden" role="alert"></div>
+
+      <section id="panel-overview">
+        <div class="hero-bar">
+          <div>
+            <h2 class="page-title">Works Overview</h2>
+            <p class="muted">សង្ខេបការងារផុស កាលវិភាគ និងគណនីរបស់អ្នក។</p>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="primary" data-jump="schedule">Post Schedule</button>
+            <button type="button" class="secondary" data-jump="fb-batch">FB Pages (1/page)</button>
+            <button type="button" id="btn-refresh-overview" class="secondary">Refresh</button>
+          </div>
+        </div>
+        <div id="ov-kpis" class="kpi-grid"></div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Platform Breakdown</h3>
+            <div id="ov-platforms"></div>
+          </div>
+          <div class="card">
+            <h3>7-Day Activity Trend</h3>
+            <div id="ov-trend" class="bar-chart"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-accounts" class="card hidden">
+        <h2>Connected Platforms</h2>
+        <div class="btn-row">
+          <button type="button" id="btn-c-yt" class="primary">Connect YouTube</button>
+          <button type="button" id="btn-c-fb" class="primary">Connect Facebook</button>
+          <button type="button" id="btn-c-tt" class="primary">Connect TikTok</button>
+          <button type="button" id="btn-sync" class="secondary">Sync Status</button>
+          <button type="button" id="btn-refresh-pages" class="secondary">Refresh FB Pages</button>
+        </div>
+        <div id="accounts-list" class="account-grid"></div>
+      </section>
+
+      <section id="panel-schedule" class="hidden">
+        <div class="card">
+          <h2>Post Schedule — កំណត់ម៉ោង Auto-Post គ្រប់ Platform</h2>
+          <p class="note">បើកកម្មវិធី DAVIN Autoposter Desktop ទុក (និងកុំឱ្យកុំព្យូទ័រ Sleep) ដើម្បីឱ្យ Tool Auto-Post ពេលដល់ម៉ោងកំណត់។</p>
+          <form id="schedule-form" class="stack">
+            <label><span>Video Path (រួម / ឬកំណត់ផ្សេងតាម FB Page)</span><input id="sc-path" type="text" required></label>
+            <label><span>Title / ចំណងជើង</span><input id="sc-title" type="text" required></label>
+            <label><span>Description / Caption</span><textarea id="sc-desc" rows="2"></textarea></label>
+            <label><span>Hashtags (comma separated, no #)</span><input id="sc-tags" type="text" placeholder="ខ្មែរ, video"></label>
+            <label><span>Schedule Date &amp; Time (Local Time — ទទេ = Post Now)</span><input id="sc-time" type="datetime-local"></label>
+            <fieldset class="fieldset">
+              <legend>YouTube</legend>
+              <label class="inline"><input id="sc-yt-on" type="checkbox"><span>Include YouTube</span></label>
+              <div class="grid-2">
+                <label><span>Channel</span><select id="sc-yt-channel"></select></label>
+                <label><span>Privacy</span>
+                  <select id="sc-yt-privacy">
+                    <option value="private">private</option>
+                    <option value="unlisted">unlisted</option>
+                    <option value="public">public</option>
+                  </select>
+                </label>
+              </div>
+              <div class="btn-row">
+                <label class="inline"><input id="sc-yt-kids" type="checkbox"><span>Made for kids</span></label>
+                <label class="inline"><input id="sc-yt-ai" type="checkbox"><span>AI-generated</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="fieldset">
+              <legend>Facebook Pages (Auto-listed — 1/page)</legend>
+              <div id="sc-fb-pages"></div>
+            </fieldset>
+            <fieldset class="fieldset">
+              <legend>TikTok Direct Post (Audit-Compliant)</legend>
+              <label class="inline"><input id="sc-tt-on" type="checkbox"><span>Include TikTok</span></label>
+              <div class="btn-row">
+                <select id="sc-tt-account"></select>
+                <button type="button" id="btn-sc-tt-creator" class="secondary">Load Creator Info</button>
+              </div>
+              <div id="sc-tt-creator-box" class="note hidden"></div>
+              <div class="stack-sm">
+                <label><span>Duration (seconds)</span><input id="sc-tt-duration" type="number" step="0.1" min="1"></label>
+                <label><span>Privacy (must choose explicitly)</span>
+                  <select id="sc-tt-privacy"><option value="">-- Choose privacy --</option></select>
+                </label>
+                <div class="btn-row">
+                  <label class="inline"><input id="sc-tt-comment" type="checkbox"><span>Allow Comment</span></label>
+                  <label class="inline"><input id="sc-tt-duet" type="checkbox"><span>Allow Duet</span></label>
+                  <label class="inline"><input id="sc-tt-stitch" type="checkbox"><span>Allow Stitch</span></label>
+                </div>
+                <label class="inline"><input id="sc-tt-commercial" type="checkbox"><span>Disclose commercial content</span></label>
+                <div id="sc-tt-commercial-opts" class="note hidden">
+                  <label class="inline"><input id="sc-tt-brand-org" type="checkbox"><span>Your brand</span></label>
+                  <label class="inline"><input id="sc-tt-brand-paid" type="checkbox"><span>Branded content (no SELF_ONLY)</span></label>
+                </div>
+                <label class="inline"><input id="sc-tt-aigc" type="checkbox"><span>AI-generated (is_aigc)</span></label>
+                <label class="inline"><input id="sc-tt-consent" type="checkbox"><span>I confirm TikTok Music Usage &amp; Content Publishing terms.</span></label>
+              </div>
+            </fieldset>
+            <div class="btn-row">
+              <button type="submit" class="primary">Save Scheduled Post</button>
+              <button type="button" id="btn-run-due" class="secondary">Run Due Now</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h2>Upcoming Scheduled Posts</h2>
+            <button type="button" id="btn-refresh-sched" class="secondary">Refresh</button>
+          </div>
+          <div id="scheduled-list"></div>
+        </div>
+      </section>
+
+      <section id="panel-fb-batch" class="card hidden">
+        <h2>Facebook Pages — ១ ទំព័រ ១ វីដេអូ</h2>
+        <form id="fb-batch-form">
+          <div id="fb-pages-container"></div>
+          <button type="submit" class="primary">Upload Selected Pages</button>
+        </form>
+      </section>
+
+      <section id="panel-youtube" class="card hidden">
+        <h2>YouTube Direct Upload</h2>
+        <form id="yt-form" class="stack">
+          <label><span>Channel</span><select id="yt-channel" required></select></label>
+          <label><span>Video Path</span><input id="yt-path" type="text" required></label>
+          <label><span>Title</span><input id="yt-title" type="text" maxlength="100" required></label>
+          <label><span>Description</span><textarea id="yt-desc" rows="3"></textarea></label>
+          <label><span>Privacy</span>
+            <select id="yt-privacy">
+              <option value="private">private</option>
+              <option value="unlisted">unlisted</option>
+              <option value="public">public</option>
+            </select>
+          </label>
+          <label class="inline"><input id="yt-kids" type="checkbox"><span>Made for kids</span></label>
+          <label class="inline"><input id="yt-ai" type="checkbox"><span>AI-generated content</span></label>
+          <button type="submit" class="primary">Upload to YouTube</button>
+        </form>
+      </section>
+
+      <section id="panel-tiktok" class="card hidden">
+        <h2>TikTok Direct Post (Audit-Compliant)</h2>
+        <div class="btn-row">
+          <select id="tt-account"></select>
+          <button type="button" id="btn-tt-creator" class="secondary">Load Creator Info</button>
+        </div>
+        <div id="tt-creator-box" class="note hidden"></div>
+        <form id="tt-form" class="stack">
+          <label><span>Video Path</span><input id="tt-path" type="text" required></label>
+          <label><span>Duration (seconds)</span><input id="tt-duration" type="number" step="0.1" min="1"></label>
+          <label><span>Caption / Title</span><textarea id="tt-title" rows="2" maxlength="2200"></textarea></label>
+          <label><span>Privacy (must choose explicitly — no default)</span>
+            <select id="tt-privacy" required><option value="">-- Choose privacy --</option></select>
+          </label>
+          <label class="inline"><input id="tt-comment" type="checkbox"><span>Allow Comment</span></label>
+          <label class="inline"><input id="tt-duet" type="checkbox"><span>Allow Duet</span></label>
+          <label class="inline"><input id="tt-stitch" type="checkbox"><span>Allow Stitch</span></label>
+          <label class="inline"><input id="tt-commercial" type="checkbox"><span>Disclose commercial content</span></label>
+          <div id="tt-commercial-opts" class="note hidden">
+            <label class="inline"><input id="tt-brand-org" type="checkbox"><span>Your brand</span></label>
+            <label class="inline"><input id="tt-brand-paid" type="checkbox"><span>Branded content (no SELF_ONLY)</span></label>
+          </div>
+          <label class="inline"><input id="tt-aigc" type="checkbox"><span>AI-generated (is_aigc)</span></label>
+          <label class="inline">
+            <input id="tt-consent" type="checkbox" required>
+            <span>By posting, I agree to TikTok's Music Usage Confirmation and Content Publishing terms.</span>
+          </label>
+          <button type="submit" class="primary">Submit TikTok Post</button>
+        </form>
+      </section>
+
+      <section id="panel-analysis" class="hidden">
+        <div class="hero-bar">
+          <div>
+            <h2 class="page-title">Channel, Page &amp; TikTok Analysis</h2>
+            <p class="muted">ទិន្នន័យវិភាគការផុសតាមគណនី YouTube, Facebook Pages និង TikTok នីមួយៗ។</p>
+          </div>
+          <button type="button" id="btn-refresh-analysis" class="secondary">Refresh</button>
+        </div>
+        <div class="filter-pills" id="an-filter">
+          <button type="button" data-plat="all" class="active">All</button>
+          <button type="button" data-plat="youtube">YouTube</button>
+          <button type="button" data-plat="facebook">Facebook Pages</button>
+          <button type="button" data-plat="tiktok">TikTok</button>
+        </div>
+        <div id="an-accounts" class="analysis-grid"></div>
+      </section>
+
+      <section id="panel-work" class="card hidden">
+        <div class="row-between">
+          <h2>Work Processing</h2>
+          <button type="button" id="btn-refresh-jobs" class="secondary">Refresh</button>
+        </div>
+        <div id="jobs-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>
